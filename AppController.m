@@ -72,6 +72,11 @@
 					   selector:@selector(deviceListUpdated:)
 					       name:PSDeviceListUpdated
 					     object:nil];
+  [[NSNotificationCenter defaultCenter] addObserver:self
+					   selector:@selector(scanFinished:)
+					       name:PSScanFinished
+					     object:nil];
+  [imageView setImageScaling:NSScaleProportionally];
   [sctrl buildDeviceList];
 }
 
@@ -117,7 +122,32 @@
 
 - (void)scanPage:(id)sender
 {
-  [[self selectedScanner] scanPage];
+  Scanner *scanner = [self selectedScanner];
+
+  if (!scanner)
+    return;
+  /* The scanner's device stays open until the scan finishes. */
+  [btScan setEnabled:NO];
+  [pubScanner setEnabled:NO];
+  [scanner startScan];
+}
+
+- (void)scanFinished:(NSNotification *)not
+{
+  NSDictionary *info = [not userInfo];
+  NSBitmapImageRep *rep = [info objectForKey:@"image"];
+
+  if (rep) {
+    NSImage *img = [[NSImage alloc] initWithSize:[rep size]];
+    [img addRepresentation:rep];
+    [imageView setImage:img];
+    [img release];
+  } else {
+    NSRunAlertPanel(@"Scan failed", @"%@", @"OK", nil, nil,
+		    [info objectForKey:@"error"]);
+  }
+  [pubScanner setEnabled:YES];
+  [btScan setEnabled:YES];
 }
 
 @end

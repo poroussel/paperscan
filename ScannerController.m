@@ -7,7 +7,7 @@
  *  
  */
 
-#import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
 #import "ScannerController.h"
 
 @implementation Scanner
@@ -119,31 +119,204 @@ static char *sane_value_type[] = {
   }
 }
 
-- (void)scanPage
+/* Returns sample i of a scan line as an 8-bit value. */
+static unsigned char sample_at(const unsigned char *line, int i, int depth)
+{
+  switch (depth) {
+  case 1:
+    return (line[i / 8] & (0x80 >> (i % 8))) ? 255 : 0;
+  case 16:
+    return ((const uint16_t *)line)[i] >> 8;
+  default:
+    return line[i];
+  }
+}
+
+/* Reads one frame until EOF. Returns nil and sets *error on failure. */
+- (NSData *)_readFrame:(SANE_Parameters *)params error:(NSString **)error
 {
   SANE_Status status;
-  SANE_Parameters params;
+  SANE_Int len;
+  SANE_Byte buffer[32768];
+  NSMutableData *data;
 
-  if (![self openDevice])
-    return;
   status = sane_start(handle);
   if (status != SANE_STATUS_GOOD) {
-    NSLog(@"Error starting device : %s", sane_strstatus(status));
-    [self closeDevice];
-    return;
+    *error = [NSString stringWithFormat:@"Error starting scan: %s",
+		       sane_strstatus(status)];
+    return nil;
   }
-  status = sane_get_parameters(handle, &params);
+  status = sane_get_parameters(handle, params);
   if (status != SANE_STATUS_GOOD) {
-    NSLog(@"Error getting device parameters: %s", sane_strstatus(status));
-    [self closeDevice];
-    return;
+    *error = [NSString stringWithFormat:@"Error getting scan parameters: %s",
+		       sane_strstatus(status)];
+    return nil;
   }
-  NSLog(@"%d %d %d %d", params.bytes_per_line, params.pixels_per_line, params.lines, params.depth);
+  if (params->depth != 1 && params->depth != 8 && params->depth != 16) {
+    *error = [NSString stringWithFormat:@"Unsupported depth: %d",
+		       params->depth];
+    return nil;
+  }
+  if (params->lines > 0)
+    data = [NSMutableData dataWithCapacity:params->bytes_per_line * params->lines];
+  else
+    data = [NSMutableData data];
+
+  while ((status = sane_read(handle, buffer, sizeof(buffer), &len)) == SANE_STATUS_GOOD) {
+    [data appendBytes:buffer length:len];
+    NSDebugLLog(@"PaperScan", @"Read %d bytes, total %lu of %d",
+		len, (unsigned long)[data length],
+		params->lines > 0 ? params->bytes_per_line * params->lines : -1);
+  }
+
+  if (status != SANE_STATUS_EOF) {
+    *error = [NSString stringWithFormat:@"Error reading scan data: %s",
+		       sane_strstatus(status)];
+    return nil;
+  }
+  return data;
+}
+
+/*
+ * Scans one page and converts it to an 8-bit gray or RGB bitmap.
+ * Returns nil and sets *error on failure.
+ */
+- (NSBitmapImageRep *)_scanImage:(NSString **)error
+{
+  SANE_Parameters params;
+  NSData *frames[3] = { nil, nil, nil };
+  NSData *frame;
+  int width = 0, height = 0, depth = 0, bpl = 0, channels = 0;
+  BOOL threePass = NO;
+  NSBitmapImageRep *rep;
+  unsigned char *out;
+  int x, y, c;
+
+  if (![self openDevice]) {
+    *error = @"Unable to open the scanner";
+    return nil;
+  }
+
+  do {
+    frame = [self _readFrame:&params error:error];
+    if (!frame) {
+      [self closeDevice];
+      return nil;
+    }
+    width = params.pixels_per_line;
+    depth = params.depth;
+    bpl = params.bytes_per_line;
+    switch (params.format) {
+    case SANE_FRAME_GRAY:
+      channels = 1;
+      frames[0] = frame;
+      break;
+    case SANE_FRAME_RGB:
+      channels = 3;
+      frames[0] = frame;
+      break;
+    case SANE_FRAME_RED:
+    case SANE_FRAME_GREEN:
+    case SANE_FRAME_BLUE:
+      channels = 3;
+      threePass = YES;
+      frames[params.format - SANE_FRAME_RED] = frame;
+      break;
+    default:
+      *error = [NSString stringWithFormat:@"Unsupported frame format: %d",
+			 params.format];
+      [self closeDevice];
+      return nil;
+    }
+  } while (!params.last_frame);
   [self closeDevice];
+
+  /* Use the data actually received, since lines may be -1 (unknown). */
+  height = [frames[0] length] / bpl;
+  if (threePass) {
+    for (c = 0; c < 3; c++) {
+      if (!frames[c]) {
+	*error = @"Incomplete three-pass scan";
+	return nil;
+      }
+      height = MIN(height, (int)([frames[c] length] / bpl));
+    }
+  }
+  if (width <= 0 || height <= 0) {
+    *error = @"The scanner returned no image data";
+    return nil;
+  }
+
+  rep = [[NSBitmapImageRep alloc]
+	  initWithBitmapDataPlanes:NULL
+			pixelsWide:width
+			pixelsHigh:height
+		     bitsPerSample:8
+		   samplesPerPixel:channels
+			  hasAlpha:NO
+			  isPlanar:NO
+		    colorSpaceName:(channels == 1 ? NSDeviceWhiteColorSpace
+						  : NSDeviceRGBColorSpace)
+		       bytesPerRow:width * channels
+		      bitsPerPixel:8 * channels];
+  out = [rep bitmapData];
+
+  for (y = 0; y < height; y++) {
+    if (threePass) {
+      for (c = 0; c < 3; c++) {
+	const unsigned char *line = (const unsigned char *)[frames[c] bytes] + y * bpl;
+	for (x = 0; x < width; x++)
+	  out[(y * width + x) * 3 + c] = sample_at(line, x, depth);
+      }
+    } else {
+      const unsigned char *line = (const unsigned char *)[frames[0] bytes] + y * bpl;
+      for (x = 0; x < width * channels; x++) {
+	unsigned char v = sample_at(line, x, depth);
+	/* In 1-bit gray (lineart) SANE uses 1 for black. */
+	if (depth == 1 && channels == 1)
+	  v = 255 - v;
+	out[y * width * channels + x] = v;
+      }
+    }
+  }
+  return AUTORELEASE(rep);
+}
+
+- (void)_notifyScanFinished:(NSDictionary *)info
+{
+  [[NSNotificationCenter defaultCenter] postNotificationName:PSScanFinished
+						      object:self
+						    userInfo:info];
+}
+
+- (void)_scanThread:(id)argument
+{
+  NSString *error = nil;
+  NSBitmapImageRep *rep;
+  NSDictionary *info;
+  CREATE_AUTORELEASE_POOL(pool);
+
+  rep = [self _scanImage:&error];
+  if (rep)
+    info = [NSDictionary dictionaryWithObject:rep forKey:@"image"];
+  else
+    info = [NSDictionary dictionaryWithObject:error forKey:@"error"];
+  [self performSelectorOnMainThread:@selector(_notifyScanFinished:)
+			 withObject:info
+		      waitUntilDone:NO];
+  RELEASE(pool);
+}
+
+- (void)startScan
+{
+  [NSThread detachNewThreadSelector:@selector(_scanThread:)
+			   toTarget:self
+			 withObject:nil];
 }
 @end
 
 NSString * const PSDeviceListUpdated = @"PSDeviceListUpdated";
+NSString * const PSScanFinished = @"PSScanFinished";
 
 static NSLock *devarrayLock;
 static NSMutableArray *devarray;

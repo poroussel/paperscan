@@ -28,10 +28,13 @@
 - (void)closeDevice;
 - (BOOL)isOpen;
 - (void)readOptions;
-- (void)scanPage;
+- (void)startScan;
 @end
 
 extern NSString * const PSDeviceListUpdated;
+/* Posted on the main thread with the Scanner as object and either
+   an "image" (NSBitmapImageRep) or an "error" (NSString) in userInfo. */
+extern NSString * const PSScanFinished;
 
 @interface ScannerController : NSObject
 {
