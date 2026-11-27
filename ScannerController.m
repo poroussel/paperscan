@@ -164,10 +164,12 @@ static NSMutableArray *devarray;
   SANE_Status status;
   const SANE_Device **devices;
   Scanner *scan;
-  
+  CREATE_AUTORELEASE_POOL(pool);
+
   status = sane_get_devices(&devices, SANE_TRUE);
   if (status != SANE_STATUS_GOOD) {
     NSLog(@"Error while getting list of devices : %s", sane_strstatus(status));
+    RELEASE(pool);
     return;
   }
   [devarrayLock lock];
@@ -183,6 +185,7 @@ static NSMutableArray *devarray;
   [self performSelectorOnMainThread:@selector(_notifyListBuilt:) 
 			 withObject:nil 
 		      waitUntilDone:NO];
+  RELEASE(pool);
 }
 
 - (void)buildDeviceList
