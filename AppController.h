@@ -26,6 +26,7 @@
 - (void)scanPage:(id)sender;
 - (void)setScanner:(id)sender;
 - (void)setResolution:(id)sender;
+- (Scanner *)selectedScanner;
 
 @end
 

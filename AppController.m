@@ -93,10 +93,22 @@
 {
 }
 
+- (Scanner *)selectedScanner
+{
+  NSArray *devices = [sctrl availableScanner];
+  NSInteger index = [pubScanner indexOfSelectedItem];
+
+  if (index < 0 || index >= (NSInteger)[devices count])
+    return nil;
+  return [devices objectAtIndex:index];
+}
+
 - (void)setScanner:(id)sender
 {
-  [btScan setEnabled:YES];
-  [[[sctrl availableScanner] lastObject] readOptions];
+  Scanner *scanner = [self selectedScanner];
+
+  [btScan setEnabled:(scanner != nil)];
+  [scanner readOptions];
 }
 
 - (void)setResolution:(id)sender
@@ -105,7 +117,7 @@
 
 - (void)scanPage:(id)sender
 {
-  [sctrl scanPage];
+  [[self selectedScanner] scanPage];
 }
 
 @end

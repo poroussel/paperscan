@@ -28,6 +28,7 @@
 - (void)closeDevice;
 - (BOOL)isOpen;
 - (void)readOptions;
+- (void)scanPage;
 @end
 
 extern NSString * const PSDeviceListUpdated;
@@ -38,7 +39,6 @@ extern NSString * const PSDeviceListUpdated;
 
 - (void)buildDeviceList;
 - (NSArray *)availableScanner;
-- (void)scanPage;
 @end
 
 #endif
