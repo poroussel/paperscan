@@ -11,7 +11,7 @@
 	  </popUpButton>
 
 	  <label textAlignment="right">Resolution :</label>
-	  <popUpButton target="#NSOwner" action="setResolution:" id="resolution" nextKeyView="#scanbt" halign="expand">
+	  <popUpButton target="#NSOwner" action="setResolution:" id="resolution" nextKeyView="#scanbutton" halign="expand">
 	    <popUpButtonItem tag="-1" title="None" />
 	  </popUpButton>
 
