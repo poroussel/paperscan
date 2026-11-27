@@ -26,6 +26,7 @@
   <!-- outlets -->
   <connectors>
     <outlet source="#NSOwner" target="#scanner" key="pubScanner" />
+    <outlet source="#NSOwner" target="#resolution" key="pubResolution" />
     <outlet source="#NSOwner" target="#scanbutton" key="btScan" />
     <outlet source="#NSOwner" target="#image" key="imageView" />
   </connectors>

@@ -57,6 +57,7 @@
   if ([devices count] == 0) {
     [pubScanner addItemWithTitle:@"None"];
     [btScan setEnabled:NO];
+    [self updateResolutions:nil];
     return;
   }
   while ((scanner = [e nextObject])) {
@@ -108,16 +109,42 @@
   return [devices objectAtIndex:index];
 }
 
+/* Fills the resolution popup from the scanner's options. */
+- (void)updateResolutions:(Scanner *)scanner
+{
+  NSEnumerator *e = [[scanner resolutions] objectEnumerator];
+  NSNumber *dpi;
+
+  [pubResolution removeAllItems];
+  if (![[scanner resolutions] count]) {
+    [pubResolution addItemWithTitle:@"Default"];
+    [pubResolution setEnabled:NO];
+    return;
+  }
+  while ((dpi = [e nextObject])) {
+    [pubResolution addItemWithTitle:
+		     [NSString stringWithFormat:@"%@ dpi", dpi]];
+    [[pubResolution lastItem] setTag:[dpi intValue]];
+  }
+  [pubResolution setEnabled:YES];
+  if ([pubResolution indexOfItemWithTag:[scanner resolution]] >= 0)
+    [pubResolution selectItemWithTag:[scanner resolution]];
+  else
+    [self setResolution:pubResolution];
+}
+
 - (void)setScanner:(id)sender
 {
   Scanner *scanner = [self selectedScanner];
 
   [btScan setEnabled:(scanner != nil)];
   [scanner readOptions];
+  [self updateResolutions:scanner];
 }
 
 - (void)setResolution:(id)sender
 {
+  [[self selectedScanner] setResolution:[[pubResolution selectedItem] tag]];
 }
 
 - (void)scanPage:(id)sender
@@ -129,6 +156,7 @@
   /* The scanner's device stays open until the scan finishes. */
   [btScan setEnabled:NO];
   [pubScanner setEnabled:NO];
+  [pubResolution setEnabled:NO];
   [scanner startScan];
 }
 
@@ -147,6 +175,7 @@
 		    [info objectForKey:@"error"]);
   }
   [pubScanner setEnabled:YES];
+  [pubResolution setEnabled:([[[self selectedScanner] resolutions] count] > 0)];
   [btScan setEnabled:YES];
 }
 

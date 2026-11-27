@@ -11,6 +11,7 @@
 #define _SCANNERCONTROLLER_H
 
 #include <sane/sane.h>
+#include <sane/saneopts.h>
 
 @interface Scanner : NSObject
 {
@@ -20,6 +21,8 @@
   NSString *type;
   BOOL open;
   SANE_Handle handle;
+  NSArray *resolutions;   /* NSNumbers in dpi, nil if not settable */
+  int resolution;         /* dpi to scan at, 0 for the device default */
 }
 
 - (id)initWithSANEDevice:(SANE_Device *)device;
@@ -28,6 +31,9 @@
 - (void)closeDevice;
 - (BOOL)isOpen;
 - (void)readOptions;
+- (NSArray *)resolutions;
+- (int)resolution;
+- (void)setResolution:(int)dpi;
 - (void)startScan;
 @end
 

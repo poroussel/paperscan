@@ -29,6 +29,7 @@
   RELEASE(vendor);
   RELEASE(model);
   RELEASE(type);
+  RELEASE(resolutions);
   [super dealloc];
 }
 
@@ -77,46 +78,150 @@
   return open;
 }
 
-static char *sane_value_type[] = {
-  "Bool",
-  "Int",
-  "Fixed",
-  "String",
-  "Button",
-  "Group"
-};
-
-- (void)readOptions
+/* Returns the index of the named option, or -1 if the device has none. */
+- (SANE_Int)_optionIndex:(const char *)optionName
+		descriptor:(const SANE_Option_Descriptor **)descriptor
 {
   const SANE_Option_Descriptor *odr;
   SANE_Int index;
 
-  if ([self openDevice]) {
-    index = 0;
-    while ((odr = sane_get_option_descriptor(handle, index))) {
-      index++;
-
-      if (!odr->name)
-	continue;
-
-      NSLog(@"%s | %s | %s", odr->name, odr->title, odr->desc);
-
-      if (!strcmp(odr->name, "resolution")) {
-	NSLog(@"Type : %s", sane_value_type[odr->type]);
-	switch (odr->constraint_type) {
-	case SANE_CONSTRAINT_RANGE:
-	  NSLog(@" min %d max %d quant %d", odr->constraint.range->min, odr->constraint.range->max, odr->constraint.range->quant);
-	  break;
-	case SANE_CONSTRAINT_WORD_LIST:
-	  NSLog(@"Word list");
-	  break;
-	default:
-	  NSLog(@"Other constraint");
-	}
-      }
+  for (index = 1; (odr = sane_get_option_descriptor(handle, index)); index++) {
+    if (odr->name && !strcmp(odr->name, optionName)) {
+      if (descriptor)
+	*descriptor = odr;
+      return index;
     }
-    [self closeDevice];
   }
+  return -1;
+}
+
+static int word_to_dpi(SANE_Word w, SANE_Value_Type type)
+{
+  return type == SANE_TYPE_FIXED ? (int)(SANE_UNFIX(w) + 0.5) : w;
+}
+
+static SANE_Word dpi_to_word(int dpi, SANE_Value_Type type)
+{
+  return type == SANE_TYPE_FIXED ? SANE_FIX(dpi) : dpi;
+}
+
+/*
+ * Lists the resolutions a range constraint allows: the usual values
+ * that fall inside the range and on its steps, or its ends if none do.
+ */
+static NSArray *resolutions_in_range(const SANE_Range *range, SANE_Value_Type type)
+{
+  static const int common[] = { 75, 100, 150, 200, 300, 400, 600, 1200, 2400, 4800 };
+  NSMutableArray *list = [NSMutableArray array];
+  int min = word_to_dpi(range->min, type);
+  int max = word_to_dpi(range->max, type);
+  int quant = word_to_dpi(range->quant, type);
+  unsigned i;
+
+  for (i = 0; i < sizeof(common) / sizeof(common[0]); i++) {
+    if (common[i] < min || common[i] > max)
+      continue;
+    if (quant > 0 && (common[i] - min) % quant != 0)
+      continue;
+    [list addObject:[NSNumber numberWithInt:common[i]]];
+  }
+  if ([list count] == 0) {
+    [list addObject:[NSNumber numberWithInt:min]];
+    if (max != min)
+      [list addObject:[NSNumber numberWithInt:max]];
+  }
+  return list;
+}
+
+- (void)readOptions
+{
+  const SANE_Option_Descriptor *odr;
+  NSMutableArray *list = [NSMutableArray array];
+  SANE_Int index;
+  SANE_Word value;
+  int i;
+
+  DESTROY(resolutions);
+  resolution = 0;
+  if (![self openDevice])
+    return;
+
+  index = [self _optionIndex:SANE_NAME_SCAN_RESOLUTION descriptor:&odr];
+  if (index < 0 || !SANE_OPTION_IS_ACTIVE(odr->cap)
+      || !SANE_OPTION_IS_SETTABLE(odr->cap)
+      || (odr->type != SANE_TYPE_INT && odr->type != SANE_TYPE_FIXED)) {
+    NSDebugLLog(@"PaperScan", @"%@: no settable resolution option", model);
+    [self closeDevice];
+    return;
+  }
+
+  switch (odr->constraint_type) {
+  case SANE_CONSTRAINT_WORD_LIST:
+    /* The first word is the number of values that follow. */
+    for (i = 1; i <= odr->constraint.word_list[0]; i++)
+      [list addObject:[NSNumber numberWithInt:
+			 word_to_dpi(odr->constraint.word_list[i], odr->type)]];
+    break;
+  case SANE_CONSTRAINT_RANGE:
+    [list setArray:resolutions_in_range(odr->constraint.range, odr->type)];
+    break;
+  default:
+    break;
+  }
+
+  if (sane_control_option(handle, index, SANE_ACTION_GET_VALUE, &value, NULL)
+      == SANE_STATUS_GOOD)
+    resolution = word_to_dpi(value, odr->type);
+
+  /* Keep the device's current value selectable. */
+  if (resolution > 0
+      && ![list containsObject:[NSNumber numberWithInt:resolution]]) {
+    [list addObject:[NSNumber numberWithInt:resolution]];
+    [list sortUsingSelector:@selector(compare:)];
+  }
+
+  NSDebugLLog(@"PaperScan", @"%@: resolutions %@, current %d",
+	      model, list, resolution);
+  resolutions = [list copy];
+  [self closeDevice];
+}
+
+- (NSArray *)resolutions
+{
+  return resolutions;
+}
+
+- (int)resolution
+{
+  return resolution;
+}
+
+- (void)setResolution:(int)dpi
+{
+  resolution = dpi;
+}
+
+/* Sends the chosen resolution to the open device. */
+- (void)_applyResolution
+{
+  const SANE_Option_Descriptor *odr;
+  SANE_Int index, info;
+  SANE_Word value;
+  SANE_Status status;
+
+  if (resolution <= 0)
+    return;
+  index = [self _optionIndex:SANE_NAME_SCAN_RESOLUTION descriptor:&odr];
+  if (index < 0)
+    return;
+  value = dpi_to_word(resolution, odr->type);
+  status = sane_control_option(handle, index, SANE_ACTION_SET_VALUE, &value, &info);
+  if (status != SANE_STATUS_GOOD)
+    NSLog(@"Error setting resolution to %d dpi: %s",
+	  resolution, sane_strstatus(status));
+  else if (info & SANE_INFO_INEXACT)
+    NSLog(@"Resolution %d dpi was adjusted to %d dpi by the scanner",
+	  resolution, word_to_dpi(value, odr->type));
 }
 
 /* Returns sample i of a scan line as an 8-bit value. */
@@ -196,6 +301,7 @@ static unsigned char sample_at(const unsigned char *line, int i, int depth)
     *error = @"Unable to open the scanner";
     return nil;
   }
+  [self _applyResolution];
 
   do {
     frame = [self _readFrame:&params error:error];

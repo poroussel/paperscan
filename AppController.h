@@ -16,6 +16,7 @@
 @interface AppController : NSObject
 {
   IBOutlet NSPopUpButton *pubScanner;
+  IBOutlet NSPopUpButton *pubResolution;
   IBOutlet NSImageView *imageView;
   IBOutlet NSButton *btScan;
 
@@ -27,6 +28,7 @@
 - (void)setScanner:(id)sender;
 - (void)setResolution:(id)sender;
 - (Scanner *)selectedScanner;
+- (void)updateResolutions:(Scanner *)scanner;
 
 @end
 
