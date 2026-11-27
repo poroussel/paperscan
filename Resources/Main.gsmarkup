@@ -27,6 +27,6 @@
   <connectors>
     <outlet source="#NSOwner" target="#scanner" key="pubScanner" />
     <outlet source="#NSOwner" target="#scanbutton" key="btScan" />
-    <outlet source="#NSOwner" target="#image" key="image" />
+    <outlet source="#NSOwner" target="#image" key="imageView" />
   </connectors>
 </gsmarkup>

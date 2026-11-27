@@ -16,7 +16,7 @@
 @interface AppController : NSObject
 {
   IBOutlet NSPopUpButton *pubScanner;
-  IBOutlet NSImage *image;
+  IBOutlet NSImageView *imageView;
   IBOutlet NSButton *btScan;
 
   ScannerController *sctrl;

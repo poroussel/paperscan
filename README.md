@@ -1,5 +1,5 @@
 Building on Debian/Ubuntu
 
 # apt-get install libsane-dev librenaissance-dev libgnustep-gui-dev
-# gs_make
+# make
 $ gopen PaperScan.app
