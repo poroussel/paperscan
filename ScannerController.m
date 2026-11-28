@@ -19,7 +19,6 @@
     model = [[NSString alloc] initWithCString:device->model];
     type = [[NSString alloc] initWithCString:device->type];
     open = NO;
-    deviceLock = [NSLock new];
   }
   return self;
 }
@@ -34,7 +33,6 @@
   RELEASE(modes);
   RELEASE(mode);
   RELEASE(page);
-  RELEASE(deviceLock);
   [super dealloc];
 }
 
@@ -64,22 +62,18 @@
     NSLog(@"Error opening device : %s", sane_strstatus(status));
     open = NO;
   } else {
-    [deviceLock lock];
     open = YES;
-    [deviceLock unlock];
   }
   return open;
 }
 
 - (void)closeDevice
 {
-  [deviceLock lock];
   if (open == YES) {
     sane_cancel(handle);
     sane_close(handle);
     open = NO;
   }
-  [deviceLock unlock];
 }
 
 - (BOOL)isOpen
@@ -713,7 +707,7 @@ static void convert_line(const unsigned char *line, unsigned char *row,
     }
   }
 
-  /* Some backends end a cancelled read with EOF, so check the flag. */
+  /* The scan thread itself cancels, when closing the device. */
   if (cancelRequested)
     return NO;
   if (status != SANE_STATUS_EOF) {
@@ -894,16 +888,14 @@ static void convert_line(const unsigned char *line, unsigned char *row,
 }
 
 /*
- * Stops a running scan. Called from the main thread while the scan
- * thread may be inside sane_read(), which SANE allows.
+ * Stops a running scan: the scan thread notices it before starting a
+ * frame or after its current read, and cancels then. SANE allows calling
+ * sane_cancel() from another thread, but some backends do not support
+ * it: plustek then hangs in sane_read() for good.
  */
 - (void)cancelScan
 {
   cancelRequested = YES;
-  [deviceLock lock];
-  if (open == YES)
-    sane_cancel(handle);
-  [deviceLock unlock];
 }
 @end
 

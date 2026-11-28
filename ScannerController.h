@@ -39,7 +39,6 @@ typedef enum {
     double min, max, quant;
     double value;         /* in the option's unit, usually percent */
   } adjust[PSAdjustmentCount];
-  NSLock *deviceLock;     /* guards closing against cancelScan */
   volatile BOOL cancelRequested;
 
   ScannedPage *page;      /* being scanned; main thread only */
