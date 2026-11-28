@@ -31,6 +31,7 @@
 
 - (id)initWithSANEDevice:(SANE_Device *)device;
 - (NSString *)model;
+- (NSString *)name;
 - (BOOL)openDevice;
 - (void)closeDevice;
 - (BOOL)isOpen;

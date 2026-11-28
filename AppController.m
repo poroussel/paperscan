@@ -104,8 +104,10 @@ static NSData *png_with_dpi(NSData *png, int dpi)
 - (void)deviceListUpdated:(NSNotification *)not
 {
   NSArray *devices = [sctrl availableScanner];
-  NSEnumerator *e = [devices objectEnumerator];
+  NSCountedSet *models = [NSCountedSet set];
   Scanner *scanner;
+  NSString *title;
+  NSUInteger i;
 
   [pubScanner removeAllItems];
   if ([devices count] == 0) {
@@ -115,8 +117,17 @@ static NSData *png_with_dpi(NSData *png, int dpi)
     [self updateModes:nil];
     return;
   }
-  while ((scanner = [e nextObject])) {
-    [pubScanner addItemWithTitle:[scanner model]];
+  for (i = 0; i < [devices count]; i++)
+    [models addObject:[[devices objectAtIndex:i] model]];
+  for (i = 0; i < [devices count]; i++) {
+    scanner = [devices objectAtIndex:i];
+    /* NSPopUpButton drops items with a duplicate title, so tell
+       scanners of the same model apart by their device name. */
+    title = [scanner model];
+    if ([models countForObject:title] > 1)
+      title = [NSString stringWithFormat:@"%@ (%@)", title, [scanner name]];
+    [pubScanner addItemWithTitle:title];
+    [[pubScanner lastItem] setTag:i];
   }
   [self setScanner:pubScanner];
 }
@@ -165,7 +176,7 @@ static NSData *png_with_dpi(NSData *png, int dpi)
 - (Scanner *)selectedScanner
 {
   NSArray *devices = [sctrl availableScanner];
-  NSInteger index = [pubScanner indexOfSelectedItem];
+  NSInteger index = [pubScanner selectedItem] ? [[pubScanner selectedItem] tag] : -1;
 
   if (index < 0 || index >= (NSInteger)[devices count])
     return nil;
