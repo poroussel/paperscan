@@ -1,10 +1,10 @@
-/* 
+/*
  * Project: PaperScan
  *
  * Author: Philippe Roussel <p.o.roussel@free.fr>
  *
  * Created: 2012-05-10 23:40:08 +0200 by philou
- *  
+ *
  */
 
 #import <AppKit/AppKit.h>
@@ -52,7 +52,7 @@
 - (BOOL)openDevice
 {
   SANE_Status status;
- 
+
   if (open == YES) {
     NSLog(@"Device already opened");
     return YES;
@@ -82,8 +82,7 @@
 }
 
 /* Returns the index of the named option, or -1 if the device has none. */
-- (SANE_Int)_optionIndex:(const char *)optionName
-		descriptor:(const SANE_Option_Descriptor **)descriptor
+- (SANE_Int)_optionIndex:(const char *)optionName descriptor:(const SANE_Option_Descriptor **)descriptor
 {
   const SANE_Option_Descriptor *odr;
   SANE_Int index;
@@ -91,7 +90,7 @@
   for (index = 1; (odr = sane_get_option_descriptor(handle, index)); index++) {
     if (odr->name && !strcmp(odr->name, optionName)) {
       if (descriptor)
-	*descriptor = odr;
+	      *descriptor = odr;
       return index;
     }
   }
@@ -278,14 +277,13 @@ static double adjustment_round(double v, double min, double max, double quant)
   if (!adjust[a].chosen || v < adjust[a].min || v > adjust[a].max) {
     /* Numbers may come back as strings from the defaults database. */
     if ([pref respondsToSelector:@selector(doubleValue)]
-	&& [pref doubleValue] >= adjust[a].min
-	&& [pref doubleValue] <= adjust[a].max)
+	        && [pref doubleValue] >= adjust[a].min
+	        && [pref doubleValue] <= adjust[a].max)
       v = [pref doubleValue];
     else
       v = word_to_double(w, odr->type);
   }
-  adjust[a].value = adjustment_round(v, adjust[a].min, adjust[a].max,
-				     adjust[a].quant);
+  adjust[a].value = adjustment_round(v, adjust[a].min, adjust[a].max, adjust[a].quant);
   adjust[a].chosen = YES;
   NSDebugLLog(@"PaperScan", @"%@: %s %g..%g step %g, value %g", model,
 	      adjustment_options[a], adjust[a].min, adjust[a].max,
@@ -458,8 +456,7 @@ static NSString * const PSScannersDefault = @"Scanners";
 - (void)setValue:(double)v ofAdjustment:(PSAdjustment)a
 {
   if (adjust[a].available)
-    adjust[a].value = adjustment_round(v, adjust[a].min, adjust[a].max,
-				       adjust[a].quant);
+    adjust[a].value = adjustment_round(v, adjust[a].min, adjust[a].max, adjust[a].quant);
 }
 
 /* Sends the chosen adjustments to the open device. */
@@ -588,8 +585,7 @@ static void convert_line(const unsigned char *line, unsigned char *row,
   case SANE_FRAME_GRAY:
     for (x = 0; x < width; x++) {
       /* In 1-bit gray (lineart) SANE uses 1 for black. */
-      row[x] = depth == 1 ? 255 - sample_at(line, x, depth)
-			  : sample_at(line, x, depth);
+      row[x] = depth == 1 ? 255 - sample_at(line, x, depth) : sample_at(line, x, depth);
     }
     break;
   case SANE_FRAME_RGB:
@@ -608,9 +604,8 @@ static void convert_line(const unsigned char *line, unsigned char *row,
 {
   [[NSNotificationCenter defaultCenter]
     postNotificationName:PSScanProgress
-		  object:self
-		userInfo:[NSDictionary dictionaryWithObject:progress
-						     forKey:@"progress"]];
+		              object:self
+		            userInfo:[NSDictionary dictionaryWithObject:progress forKey:@"progress"]];
 }
 
 /*
@@ -938,7 +933,7 @@ static NSMutableArray *devarray;
 - (void)_notifyListBuilt:(id)argument
 {
   [[NSNotificationCenter defaultCenter] postNotificationName:PSDeviceListUpdated
-						      object:nil];
+                                                      object:nil];
 }
 
 - (void)_buildDeviceList:(id)argument
@@ -964,17 +959,17 @@ static NSMutableArray *devarray;
   }
   [devarrayLock unlock];
   NSLog(@"Found %lu device(s)", [devarray count]);
-  [self performSelectorOnMainThread:@selector(_notifyListBuilt:) 
-			 withObject:nil 
-		      waitUntilDone:NO];
+  [self performSelectorOnMainThread:@selector(_notifyListBuilt:)
+                         withObject:nil
+                      waitUntilDone:NO];
   RELEASE(pool);
 }
 
 - (void)buildDeviceList
 {
-  [NSThread detachNewThreadSelector:@selector(_buildDeviceList:) 
-			   toTarget:self 
-			 withObject:nil];
+  [NSThread detachNewThreadSelector:@selector(_buildDeviceList:)
+                           toTarget:self
+                         withObject:nil];
 }
 
 - (NSArray *)availableScanner
