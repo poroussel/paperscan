@@ -33,6 +33,7 @@
   RELEASE(resolutions);
   RELEASE(modes);
   RELEASE(mode);
+  RELEASE(scanBuffer);
   RELEASE(deviceLock);
   [super dealloc];
 }
@@ -413,45 +414,57 @@ static void convert_line(const unsigned char *line, unsigned char *row,
 						     forKey:@"progress"]];
 }
 
-/* Reads one frame until EOF. Returns nil and sets *error on failure. */
-- (NSData *)_readFrame:(SANE_Parameters *)params error:(NSString **)error
+/*
+ * Scan thread side. Lines are converted as they arrive and sent to the
+ * main thread in batches; the scan thread never touches the image being
+ * assembled.
+ */
+
+/* Sends the rows in batch to the main thread, then empties it. */
+- (void)_sendRows:(NSMutableData *)batch first:(int)first channel:(int)channel
+{
+  NSDictionary *info;
+
+  if ([batch length] == 0)
+    return;
+  info = [NSDictionary dictionaryWithObjectsAndKeys:
+			 AUTORELEASE([batch copy]), @"rows",
+		       [NSNumber numberWithInt:first], @"first",
+		       [NSNumber numberWithInt:channel], @"channel",
+		       nil];
+  [self performSelectorOnMainThread:@selector(_receiveRows:)
+			 withObject:info
+		      waitUntilDone:NO];
+  [batch setLength:0];
+}
+
+/*
+ * Reads the current frame until EOF, sending converted rows at most
+ * every 0.1 s. Returns NO and sets *error on failure (error is left nil
+ * when the scan was cancelled).
+ */
+- (BOOL)_readFrame:(const SANE_Parameters *)params error:(NSString **)error
 {
   SANE_Status status;
   SANE_Int len;
   SANE_Byte buffer[32768];
-  NSMutableData *data;
+  NSMutableData *pending = [NSMutableData data];   /* incomplete raw line */
+  NSMutableData *batch = [NSMutableData data];     /* converted rows */
+  NSDate *lastSend = [NSDate date];
+  int width = params->pixels_per_line;
+  int bpl = params->bytes_per_line;
+  int rowBytes = width * (params->format == SANE_FRAME_GRAY ? 1 : 3);
+  int channel = -1, row = 0, batchFirst = 0, lines, i;
   double frameSize, pass = 0, passes = 1, done, reported = -1;
-
-  if (cancelRequested)
-    return nil;
-  status = sane_start(handle);
-  if (status != SANE_STATUS_GOOD) {
-    *error = [NSString stringWithFormat:@"Error starting scan: %s",
-		       sane_strstatus(status)];
-    return nil;
-  }
-  status = sane_get_parameters(handle, params);
-  if (status != SANE_STATUS_GOOD) {
-    *error = [NSString stringWithFormat:@"Error getting scan parameters: %s",
-		       sane_strstatus(status)];
-    return nil;
-  }
-  if (params->depth != 1 && params->depth != 8 && params->depth != 16) {
-    *error = [NSString stringWithFormat:@"Unsupported depth: %d",
-		       params->depth];
-    return nil;
-  }
-  if (params->lines > 0)
-    data = [NSMutableData dataWithCapacity:params->bytes_per_line * params->lines];
-  else
-    data = [NSMutableData data];
+  unsigned long received = 0;
 
   /* Three-pass scanners send red, green then blue frames. */
   if (params->format >= SANE_FRAME_RED && params->format <= SANE_FRAME_BLUE) {
-    pass = params->format - SANE_FRAME_RED;
+    channel = params->format - SANE_FRAME_RED;
+    pass = channel;
     passes = 3;
   }
-  frameSize = (double)params->bytes_per_line * params->lines;
+  frameSize = (double)bpl * params->lines;
   if (params->lines <= 0)
     [self performSelectorOnMainThread:@selector(_notifyProgress:)
 			   withObject:[NSNumber numberWithDouble:-1]
@@ -460,13 +473,32 @@ static void convert_line(const unsigned char *line, unsigned char *row,
   while ((status = sane_read(handle, buffer, sizeof(buffer), &len)) == SANE_STATUS_GOOD) {
     if (cancelRequested)
       break;
-    [data appendBytes:buffer length:len];
+    received += len;
     NSDebugLLog(@"PaperScan", @"Read %d bytes, total %lu of %d",
-		len, (unsigned long)[data length],
-		params->lines > 0 ? params->bytes_per_line * params->lines : -1);
+		len, received, params->lines > 0 ? bpl * params->lines : -1);
+
+    /* Convert every complete line received so far. */
+    [pending appendBytes:buffer length:len];
+    lines = [pending length] / bpl;
+    for (i = 0; i < lines; i++) {
+      [batch increaseLengthBy:rowBytes];
+      convert_line((const unsigned char *)[pending bytes] + i * bpl,
+		   (unsigned char *)[batch mutableBytes] + [batch length] - rowBytes,
+		   width, params->depth, params->format);
+    }
+    row += lines;
+    [pending replaceBytesInRange:NSMakeRange(0, lines * bpl)
+		       withBytes:NULL
+			  length:0];
+    if ([lastSend timeIntervalSinceNow] <= -0.1) {
+      [self _sendRows:batch first:batchFirst channel:channel];
+      batchFirst = row;
+      lastSend = [NSDate date];
+    }
+
     /* Report at most once per percent. */
     if (params->lines > 0) {
-      done = (pass + [data length] / frameSize) / passes;
+      done = (pass + received / frameSize) / passes;
       if (done - reported >= 0.01) {
 	reported = done;
 	[self performSelectorOnMainThread:@selector(_notifyProgress:)
@@ -478,35 +510,32 @@ static void convert_line(const unsigned char *line, unsigned char *row,
 
   /* Some backends end a cancelled read with EOF, so check the flag. */
   if (cancelRequested)
-    return nil;
+    return NO;
   if (status != SANE_STATUS_EOF) {
     *error = [NSString stringWithFormat:@"Error reading scan data: %s",
 		       sane_strstatus(status)];
-    return nil;
+    return NO;
   }
-  return data;
+  [self _sendRows:batch first:batchFirst channel:channel];
+  return YES;
 }
 
 /*
- * Scans one page and converts it to an 8-bit gray or RGB bitmap.
- * Returns nil and sets *error on failure.
+ * Scans one page, sending its geometry and then its rows to the main
+ * thread. Returns NO and sets *error on failure (error is left nil when
+ * the scan was cancelled).
  */
-- (NSBitmapImageRep *)_scanImage:(NSString **)error
+- (BOOL)_scan:(NSString **)error
 {
-  SANE_Parameters params;
-  NSData *frames[3] = { nil, nil, nil };
-  NSData *frame;
-  int width = 0, height = 0, depth = 0, bpl = 0, channels = 0;
-  BOOL threePass = NO;
-  SANE_Frame format = SANE_FRAME_GRAY;
-  NSBitmapImageRep *rep;
-  unsigned char *out;
-  int y, c;
+  SANE_Parameters params, first;
+  SANE_Status status;
+  BOOL started = NO;
+  NSDictionary *info;
   int dpi;
 
   if (![self openDevice]) {
     *error = @"Unable to open the scanner";
-    return nil;
+    return NO;
   }
   /* Mode first: changing it can reset other options. */
   [self _applyMode];
@@ -515,116 +544,198 @@ static void convert_line(const unsigned char *line, unsigned char *row,
   dpi = [self _deviceResolution];
 
   do {
-    frame = [self _readFrame:&params error:error];
-    if (!frame) {
-      /* Whatever failed after a cancel request is the cancel itself. */
-      if (cancelRequested)
-	*error = nil;
-      [self closeDevice];
-      return nil;
+    if (cancelRequested)
+      goto fail;
+    status = sane_start(handle);
+    if (status != SANE_STATUS_GOOD) {
+      *error = [NSString stringWithFormat:@"Error starting scan: %s",
+			 sane_strstatus(status)];
+      goto fail;
     }
-    width = params.pixels_per_line;
-    depth = params.depth;
-    bpl = params.bytes_per_line;
-    format = params.format;
-    switch (params.format) {
-    case SANE_FRAME_GRAY:
-      channels = 1;
-      frames[0] = frame;
-      break;
-    case SANE_FRAME_RGB:
-      channels = 3;
-      frames[0] = frame;
-      break;
-    case SANE_FRAME_RED:
-    case SANE_FRAME_GREEN:
-    case SANE_FRAME_BLUE:
-      channels = 3;
-      threePass = YES;
-      frames[params.format - SANE_FRAME_RED] = frame;
-      break;
-    default:
+    status = sane_get_parameters(handle, &params);
+    if (status != SANE_STATUS_GOOD) {
+      *error = [NSString stringWithFormat:@"Error getting scan parameters: %s",
+			 sane_strstatus(status)];
+      goto fail;
+    }
+    if (params.depth != 1 && params.depth != 8 && params.depth != 16) {
+      *error = [NSString stringWithFormat:@"Unsupported depth: %d",
+			 params.depth];
+      goto fail;
+    }
+    if (params.format != SANE_FRAME_GRAY && params.format != SANE_FRAME_RGB
+	&& (params.format < SANE_FRAME_RED || params.format > SANE_FRAME_BLUE)) {
       *error = [NSString stringWithFormat:@"Unsupported frame format: %d",
 			 params.format];
-      [self closeDevice];
-      return nil;
+      goto fail;
     }
+    if (params.pixels_per_line <= 0 || params.bytes_per_line <= 0) {
+      *error = @"The scanner returned no image data";
+      goto fail;
+    }
+
+    if (!started) {
+      /* The main thread prepares the image from the first frame. */
+      first = params;
+      info = [NSDictionary dictionaryWithObjectsAndKeys:
+	       [NSNumber numberWithInt:params.pixels_per_line], @"width",
+	       [NSNumber numberWithInt:params.lines > 0 ? params.lines : -1], @"height",
+	       [NSNumber numberWithInt:params.format == SANE_FRAME_GRAY ? 1 : 3], @"channels",
+	       [NSNumber numberWithInt:dpi], @"dpi",
+	       nil];
+      [self performSelectorOnMainThread:@selector(_scanStarted:)
+			     withObject:info
+			  waitUntilDone:NO];
+      started = YES;
+    } else if (params.pixels_per_line != first.pixels_per_line) {
+      *error = @"The scanner sent frames of different widths";
+      goto fail;
+    }
+
+    if (![self _readFrame:&params error:error])
+      goto fail;
   } while (!params.last_frame);
+
   [self closeDevice];
+  return YES;
 
-  /* Use the data actually received, since lines may be -1 (unknown). */
-  height = [frames[0] length] / bpl;
-  if (threePass) {
-    for (c = 0; c < 3; c++) {
-      if (!frames[c]) {
-	*error = @"Incomplete three-pass scan";
-	return nil;
-      }
-      height = MIN(height, (int)([frames[c] length] / bpl));
-    }
-  }
-  if (width <= 0 || height <= 0) {
-    *error = @"The scanner returned no image data";
-    return nil;
-  }
-
-  rep = [[NSBitmapImageRep alloc]
-	  initWithBitmapDataPlanes:NULL
-			pixelsWide:width
-			pixelsHigh:height
-		     bitsPerSample:8
-		   samplesPerPixel:channels
-			  hasAlpha:NO
-			  isPlanar:NO
-		    colorSpaceName:(channels == 1 ? NSDeviceWhiteColorSpace
-						  : NSDeviceRGBColorSpace)
-		       bytesPerRow:width * channels
-		      bitsPerPixel:8 * channels];
-  out = [rep bitmapData];
-
-  for (y = 0; y < height; y++) {
-    if (threePass) {
-      for (c = 0; c < 3; c++)
-	convert_line((const unsigned char *)[frames[c] bytes] + y * bpl,
-		     out + y * width * 3, width, depth, SANE_FRAME_RED + c);
-    } else {
-      convert_line((const unsigned char *)[frames[0] bytes] + y * bpl,
-		   out + y * width * channels, width, depth, format);
-    }
-  }
-  /* The size in points records the resolution, which TIFF and JPEG
-     files store. */
-  if (dpi > 0)
-    [rep setSize:NSMakeSize(width * 72.0 / dpi, height * 72.0 / dpi)];
-  return AUTORELEASE(rep);
-}
-
-- (void)_notifyScanFinished:(NSDictionary *)info
-{
-  [[NSNotificationCenter defaultCenter] postNotificationName:PSScanFinished
-						      object:self
-						    userInfo:info];
+ fail:
+  /* Whatever failed after a cancel request is the cancel itself. */
+  if (cancelRequested)
+    *error = nil;
+  [self closeDevice];
+  return NO;
 }
 
 - (void)_scanThread:(id)argument
 {
   NSString *error = nil;
-  NSBitmapImageRep *rep;
   NSDictionary *info;
   CREATE_AUTORELEASE_POOL(pool);
 
-  rep = [self _scanImage:&error];
-  if (rep)
-    info = [NSDictionary dictionaryWithObject:rep forKey:@"image"];
+  if ([self _scan:&error])
+    info = [NSDictionary dictionary];
   else if (error)
     info = [NSDictionary dictionaryWithObject:error forKey:@"error"];
   else
     info = [NSDictionary dictionaryWithObject:[NSNumber numberWithBool:YES]
 				       forKey:@"cancelled"];
-  [self performSelectorOnMainThread:@selector(_notifyScanFinished:)
+  [self performSelectorOnMainThread:@selector(_scanEnded:)
 			 withObject:info
 		      waitUntilDone:NO];
   RELEASE(pool);
+}
+
+/*
+ * Main thread side: assembles the rows into scanBuffer. These methods
+ * run in the order the scan thread queued them.
+ */
+
+- (void)_scanStarted:(NSDictionary *)info
+{
+  scanWidth = [[info objectForKey:@"width"] intValue];
+  scanHeight = [[info objectForKey:@"height"] intValue];
+  scanChannels = [[info objectForKey:@"channels"] intValue];
+  scanDpi = [[info objectForKey:@"dpi"] intValue];
+  scanRows[0] = scanRows[1] = scanRows[2] = 0;
+  scanThreePass = NO;
+  ASSIGN(scanBuffer, [NSMutableData data]);
+  [self _growScanBuffer:(scanHeight > 0 ? scanHeight : 0)];
+}
+
+/* Makes scanBuffer hold at least rows rows, new rows being white. */
+- (void)_growScanBuffer:(int)rows
+{
+  NSUInteger oldLength = [scanBuffer length];
+  NSUInteger newLength = (NSUInteger)rows * scanWidth * scanChannels;
+
+  if (newLength <= oldLength)
+    return;
+  [scanBuffer setLength:newLength];
+  memset((unsigned char *)[scanBuffer mutableBytes] + oldLength, 255,
+	 newLength - oldLength);
+}
+
+- (void)_receiveRows:(NSDictionary *)info
+{
+  NSData *rows = [info objectForKey:@"rows"];
+  int first = [[info objectForKey:@"first"] intValue];
+  int channel = [[info objectForKey:@"channel"] intValue];
+  int rowBytes = scanWidth * scanChannels;
+  int count = [rows length] / rowBytes;
+  const unsigned char *in = [rows bytes];
+  unsigned char *out;
+  NSUInteger i, n;
+
+  if (!scanBuffer || count <= 0)
+    return;
+  [self _growScanBuffer:first + count];
+  out = (unsigned char *)[scanBuffer mutableBytes] + (NSUInteger)first * rowBytes;
+  n = (NSUInteger)count * rowBytes;
+  if (channel < 0) {
+    memcpy(out, in, n);
+    scanRows[0] = MAX(scanRows[0], first + count);
+  } else {
+    /* A three-pass frame only carries its own channel. */
+    for (i = channel; i < n; i += 3)
+      out[i] = in[i];
+    scanRows[channel] = MAX(scanRows[channel], first + count);
+    scanThreePass = YES;
+  }
+}
+
+/* Returns a bitmap of the rows received, or nil and sets *error. */
+- (NSBitmapImageRep *)_assembledImage:(NSString **)error
+{
+  NSBitmapImageRep *rep;
+  int height = scanRows[0];
+
+  if (scanThreePass) {
+    height = MIN(scanRows[0], MIN(scanRows[1], scanRows[2]));
+    if (height <= 0) {
+      *error = @"Incomplete three-pass scan";
+      return nil;
+    }
+  }
+  if (!scanBuffer || scanWidth <= 0 || height <= 0) {
+    *error = @"The scanner returned no image data";
+    return nil;
+  }
+  rep = [[NSBitmapImageRep alloc]
+	  initWithBitmapDataPlanes:NULL
+			pixelsWide:scanWidth
+			pixelsHigh:height
+		     bitsPerSample:8
+		   samplesPerPixel:scanChannels
+			  hasAlpha:NO
+			  isPlanar:NO
+		    colorSpaceName:(scanChannels == 1 ? NSDeviceWhiteColorSpace
+						      : NSDeviceRGBColorSpace)
+		       bytesPerRow:scanWidth * scanChannels
+		      bitsPerPixel:8 * scanChannels];
+  memcpy([rep bitmapData], [scanBuffer bytes],
+	 (NSUInteger)height * scanWidth * scanChannels);
+  /* The size in points records the resolution, which TIFF and JPEG
+     files store. */
+  if (scanDpi > 0)
+    [rep setSize:NSMakeSize(scanWidth * 72.0 / scanDpi, height * 72.0 / scanDpi)];
+  return AUTORELEASE(rep);
+}
+
+- (void)_scanEnded:(NSDictionary *)info
+{
+  NSBitmapImageRep *rep;
+  NSString *error = nil;
+
+  if ([info count] == 0) {
+    rep = [self _assembledImage:&error];
+    info = rep ? [NSDictionary dictionaryWithObject:rep forKey:@"image"]
+	       : [NSDictionary dictionaryWithObject:error forKey:@"error"];
+  }
+  DESTROY(scanBuffer);
+  [[NSNotificationCenter defaultCenter] postNotificationName:PSScanFinished
+						      object:self
+						    userInfo:info];
 }
 
 - (void)startScan

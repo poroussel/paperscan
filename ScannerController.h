@@ -27,6 +27,12 @@
   NSString *mode;         /* mode to scan in, nil for the device default */
   NSLock *deviceLock;     /* guards closing against cancelScan */
   volatile BOOL cancelRequested;
+
+  /* Image being assembled; used on the main thread only. */
+  NSMutableData *scanBuffer;
+  int scanWidth, scanHeight, scanChannels, scanDpi;
+  int scanRows[3];        /* rows received, per channel for three-pass */
+  BOOL scanThreePass;
 }
 
 - (id)initWithSANEDevice:(SANE_Device *)device;
