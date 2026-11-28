@@ -62,8 +62,9 @@ extern NSString * const PSScanFinished;
    in userInfo: 0 to 1, or -1 when the scan length is unknown. */
 extern NSString * const PSScanProgress;
 /* Posted on the main thread when the scan starts and as rows arrive, with
-   the partial scan as an "image" (NSBitmapImageRep) in userInfo. The same
-   bitmap is updated in place and only valid until PSScanFinished. */
+   the partial scan as an "image" (NSBitmapImageRep) in userInfo. It is
+   updated in place, or replaced by a taller one when the scan length is
+   unknown, and is only valid until PSScanFinished. */
 extern NSString * const PSScanUpdated;
 
 @interface ScannerController : NSObject

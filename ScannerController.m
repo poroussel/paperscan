@@ -641,32 +641,43 @@ static void convert_line(const unsigned char *line, unsigned char *row,
   scanRows[0] = scanRows[1] = scanRows[2] = 0;
   scanThreePass = NO;
   ASSIGN(scanBuffer, [NSMutableData data]);
-  [self _growScanBuffer:(scanHeight > 0 ? scanHeight : 0)];
-
-  /* With a known height the buffer never moves, so a bitmap can share
-     its bytes and show the scan as it fills. */
   DESTROY(scanPreview);
-  if (scanHeight > 0) {
-    unsigned char *planes[1] = { [scanBuffer mutableBytes] };
 
-    scanPreview = [[NSBitmapImageRep alloc]
-		    initWithBitmapDataPlanes:planes
-				  pixelsWide:scanWidth
-				  pixelsHigh:scanHeight
-			       bitsPerSample:8
-			     samplesPerPixel:scanChannels
-				    hasAlpha:NO
-				    isPlanar:NO
-			      colorSpaceName:(scanChannels == 1
-					      ? NSDeviceWhiteColorSpace
-					      : NSDeviceRGBColorSpace)
-				 bytesPerRow:scanWidth * scanChannels
-				bitsPerPixel:8 * scanChannels];
-    if (scanDpi > 0)
-      [scanPreview setSize:NSMakeSize(scanWidth * 72.0 / scanDpi,
-				      scanHeight * 72.0 / scanDpi)];
+  /* With a known height the whole page is shown from the start, white
+     until it is scanned. Otherwise the preview appears with the first
+     rows and grows with them. */
+  if (scanHeight > 0) {
+    [self _growScanBuffer:scanHeight];
+    [self _makePreview:scanHeight];
     [self _notifyUpdated];
   }
+}
+
+/*
+ * Makes scanPreview show the first height rows of scanBuffer, sharing its
+ * bytes. Must be called again whenever scanBuffer may have moved.
+ */
+- (void)_makePreview:(int)height
+{
+  unsigned char *planes[1] = { [scanBuffer mutableBytes] };
+
+  DESTROY(scanPreview);
+  scanPreview = [[NSBitmapImageRep alloc]
+		  initWithBitmapDataPlanes:planes
+				pixelsWide:scanWidth
+				pixelsHigh:height
+			     bitsPerSample:8
+			   samplesPerPixel:scanChannels
+				  hasAlpha:NO
+				  isPlanar:NO
+			    colorSpaceName:(scanChannels == 1
+					    ? NSDeviceWhiteColorSpace
+					    : NSDeviceRGBColorSpace)
+			       bytesPerRow:scanWidth * scanChannels
+			      bitsPerPixel:8 * scanChannels];
+  if (scanDpi > 0)
+    [scanPreview setSize:NSMakeSize(scanWidth * 72.0 / scanDpi,
+				    height * 72.0 / scanDpi)];
 }
 
 - (void)_notifyUpdated
@@ -678,14 +689,20 @@ static void convert_line(const unsigned char *line, unsigned char *row,
 						     forKey:@"image"]];
 }
 
-/* Makes scanBuffer hold at least rows rows, new rows being white. */
+/*
+ * Makes scanBuffer hold at least rows rows, new rows being white. When
+ * the height is unknown it at least doubles, so it is rarely reallocated.
+ */
 - (void)_growScanBuffer:(int)rows
 {
+  NSUInteger rowBytes = (NSUInteger)scanWidth * scanChannels;
   NSUInteger oldLength = [scanBuffer length];
-  NSUInteger newLength = (NSUInteger)rows * scanWidth * scanChannels;
+  NSUInteger newLength = (NSUInteger)rows * rowBytes;
 
   if (newLength <= oldLength)
     return;
+  if (scanHeight <= 0)
+    newLength = MAX(newLength, 2 * oldLength);
   [scanBuffer setLength:newLength];
   memset((unsigned char *)[scanBuffer mutableBytes] + oldLength, 255,
 	 newLength - oldLength);
@@ -704,8 +721,8 @@ static void convert_line(const unsigned char *line, unsigned char *row,
 
   if (!scanBuffer || count <= 0)
     return;
-  /* The preview shares the buffer, which must not move under it. */
-  if (scanPreview && first + count > scanHeight)
+  /* With a known height the preview is sized for it: ignore extra rows. */
+  if (scanHeight > 0 && first + count > scanHeight)
     count = scanHeight - first;
   if (count <= 0)
     return;
@@ -722,8 +739,10 @@ static void convert_line(const unsigned char *line, unsigned char *row,
     scanRows[channel] = MAX(scanRows[channel], first + count);
     scanThreePass = YES;
   }
-  if (scanPreview)
-    [self _notifyUpdated];
+  /* Growing may have moved the buffer, and the preview gets taller. */
+  if (scanHeight <= 0)
+    [self _makePreview:MAX(scanRows[0], MAX(scanRows[1], scanRows[2]))];
+  [self _notifyUpdated];
 }
 
 /* Returns a bitmap of the rows received, or nil and sets *error. */
