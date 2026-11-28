@@ -12,6 +12,58 @@
 #import <Renaissance/Renaissance.h>
 #import "AppController.h"
 
+/* CRC-32 as used by PNG chunks. */
+static unsigned long png_crc(const unsigned char *buf, size_t len)
+{
+  unsigned long crc = 0xffffffffUL;
+  size_t i;
+  int k;
+
+  for (i = 0; i < len; i++) {
+    crc ^= buf[i];
+    for (k = 0; k < 8; k++)
+      crc = (crc >> 1) ^ (0xedb88320UL & -(crc & 1));
+  }
+  return crc ^ 0xffffffffUL;
+}
+
+static void put_be32(unsigned char *p, unsigned long v)
+{
+  p[0] = (v >> 24) & 0xff;
+  p[1] = (v >> 16) & 0xff;
+  p[2] = (v >> 8) & 0xff;
+  p[3] = v & 0xff;
+}
+
+/*
+ * Returns the PNG with a pHYs chunk recording dpi inserted after IHDR,
+ * since GNUstep does not write one.
+ */
+static NSData *png_with_dpi(NSData *png, int dpi)
+{
+  /* 8-byte signature + IHDR chunk (4 length + 4 type + 13 data + 4 CRC) */
+  const NSUInteger ihdrEnd = 8 + 25;
+  unsigned char chunk[21];
+  unsigned long ppm;
+  NSMutableData *out;
+
+  if (dpi <= 0 || [png length] < ihdrEnd)
+    return png;
+  ppm = (unsigned long)(dpi / 0.0254 + 0.5);   /* pixels per meter */
+  put_be32(chunk, 9);
+  memcpy(chunk + 4, "pHYs", 4);
+  put_be32(chunk + 8, ppm);
+  put_be32(chunk + 12, ppm);
+  chunk[16] = 1;                               /* unit: meter */
+  put_be32(chunk + 17, png_crc(chunk + 4, 13));
+
+  out = [NSMutableData dataWithBytes:[png bytes] length:ihdrEnd];
+  [out appendBytes:chunk length:sizeof(chunk)];
+  [out appendBytes:(const unsigned char *)[png bytes] + ihdrEnd
+	    length:[png length] - ihdrEnd];
+  return out;
+}
+
 @implementation AppController
 
 + (void)initialize
@@ -207,8 +259,10 @@
     data = [scannedImage TIFFRepresentationUsingCompression:NSTIFFCompressionLZW
 						     factor:0];
   else
-    data = [scannedImage representationUsingType:NSPNGFileType
-				      properties:[NSDictionary dictionary]];
+    data = png_with_dpi([scannedImage representationUsingType:NSPNGFileType
+					   properties:[NSDictionary dictionary]],
+			(int)([scannedImage pixelsWide] * 72.0
+			      / [scannedImage size].width + 0.5));
 
   if (!data || ![data writeToFile:path atomically:YES])
     NSRunAlertPanel(@"Save failed", @"Unable to write %@", @"OK", nil, nil,

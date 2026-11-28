@@ -201,6 +201,22 @@ static NSArray *resolutions_in_range(const SANE_Range *range, SANE_Value_Type ty
   resolution = dpi;
 }
 
+/* Returns the open device's current resolution in dpi, or 0 if unknown. */
+- (int)_deviceResolution
+{
+  const SANE_Option_Descriptor *odr;
+  SANE_Int index;
+  SANE_Word value;
+
+  index = [self _optionIndex:SANE_NAME_SCAN_RESOLUTION descriptor:&odr];
+  if (index < 0
+      || (odr->type != SANE_TYPE_INT && odr->type != SANE_TYPE_FIXED)
+      || sane_control_option(handle, index, SANE_ACTION_GET_VALUE, &value, NULL)
+	 != SANE_STATUS_GOOD)
+    return 0;
+  return word_to_dpi(value, odr->type);
+}
+
 /* Sends the chosen resolution to the open device. */
 - (void)_applyResolution
 {
@@ -296,12 +312,14 @@ static unsigned char sample_at(const unsigned char *line, int i, int depth)
   NSBitmapImageRep *rep;
   unsigned char *out;
   int x, y, c;
+  int dpi;
 
   if (![self openDevice]) {
     *error = @"Unable to open the scanner";
     return nil;
   }
   [self _applyResolution];
+  dpi = [self _deviceResolution];
 
   do {
     frame = [self _readFrame:&params error:error];
@@ -385,6 +403,10 @@ static unsigned char sample_at(const unsigned char *line, int i, int depth)
       }
     }
   }
+  /* The size in points records the resolution, which TIFF and JPEG
+     files store. */
+  if (dpi > 0)
+    [rep setSize:NSMakeSize(width * 72.0 / dpi, height * 72.0 / dpi)];
   return AUTORELEASE(rep);
 }
 
