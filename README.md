@@ -9,6 +9,7 @@ PaperScan is a small GNUstep scanner front-end built on SANE.
 - Shows the page while it is being scanned, with a progress bar, and can cancel the scan
 - Rotates the scanned image 90° clockwise
 - Saves the image as PNG, TIFF or JPEG, keeping its resolution
+- Remembers the last mode and resolution used with each scanner model
 - Available in English, French, Spanish, Italian, German, Dutch and Portuguese
 
 ## Dependencies

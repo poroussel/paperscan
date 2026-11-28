@@ -220,6 +220,58 @@ static NSArray *resolutions_in_range(const SANE_Range *range, SANE_Value_Type ty
   resolutions = [list copy];
 }
 
+/*
+ * Preferences are kept per scanner model in the "Scanners" default, a
+ * dictionary of { Mode = ...; Resolution = ...; } keyed by vendor and
+ * model. The device name is not used: for USB scanners it changes with
+ * the port they are plugged into.
+ */
+static NSString * const PSScannersDefault = @"Scanners";
+
+- (NSString *)_preferencesKey
+{
+  return [NSString stringWithFormat:@"%@ %@", vendor, model];
+}
+
+/* Selects the saved mode and resolution, if the device still offers them. */
+- (void)_loadPreferences
+{
+  NSDictionary *all, *prefs;
+  id value;
+
+  all = [[NSUserDefaults standardUserDefaults] dictionaryForKey:PSScannersDefault];
+  prefs = [all objectForKey:[self _preferencesKey]];
+  if (![prefs isKindOfClass:[NSDictionary class]])
+    return;
+  value = [prefs objectForKey:@"Mode"];
+  if ([value isKindOfClass:[NSString class]] && [modes containsObject:value])
+    ASSIGN(mode, value);
+  /* Numbers may come back as strings from the defaults database. */
+  value = [prefs objectForKey:@"Resolution"];
+  if ([value respondsToSelector:@selector(intValue)]
+      && [resolutions containsObject:[NSNumber numberWithInt:[value intValue]]])
+    resolution = [value intValue];
+  NSDebugLLog(@"PaperScan", @"%@: preferences %@", model, prefs);
+}
+
+/* Saves the mode and resolution used, as the ones to select next time. */
+- (void)_savePreferences
+{
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  NSMutableDictionary *all, *prefs = [NSMutableDictionary dictionary];
+
+  all = AUTORELEASE([[defaults dictionaryForKey:PSScannersDefault] mutableCopy]);
+  if (!all)
+    all = [NSMutableDictionary dictionary];
+  if (mode)
+    [prefs setObject:mode forKey:@"Mode"];
+  if (resolution > 0)
+    [prefs setObject:[NSNumber numberWithInt:resolution] forKey:@"Resolution"];
+  [all setObject:prefs forKey:[self _preferencesKey]];
+  [defaults setObject:all forKey:PSScannersDefault];
+  [defaults synchronize];
+}
+
 - (void)readOptions
 {
   DESTROY(modes);
@@ -231,6 +283,7 @@ static NSArray *resolutions_in_range(const SANE_Range *range, SANE_Value_Type ty
   [self _readModes];
   [self _readResolutions];
   [self closeDevice];
+  [self _loadPreferences];
 }
 
 - (NSArray *)modes
@@ -679,6 +732,7 @@ static void convert_line(const unsigned char *line, unsigned char *row,
 
 - (void)startScan
 {
+  [self _savePreferences];
   cancelRequested = NO;
   DESTROY(page);
   [NSThread detachNewThreadSelector:@selector(_scanThread:)
