@@ -21,10 +21,12 @@
   IBOutlet NSButton *btScan;
 
   ScannerController *sctrl;
+  NSBitmapImageRep *scannedImage;
 }
 
 - (void)showPrefPanel:(id)sender;
 - (void)scanPage:(id)sender;
+- (void)saveImage:(id)sender;
 - (void)setScanner:(id)sender;
 - (void)setResolution:(id)sender;
 - (Scanner *)selectedScanner;

@@ -29,7 +29,7 @@
 	<menuSeparator/>
 	<menuItem title="Close" action="performClose:" key="w"/>
 	<menuItem title="Save" action="" key="s"/>
-	<menuItem title="Save As..." action="" key="S"/>
+	<menuItem title="Save As..." action="saveImage:" key="S"/>
 	<menuItem title="Revert" action=""/>
 	<menuSeparator/>
 	<menuItem title="Page Setup..." action="runPageLayout:" key="P"/>

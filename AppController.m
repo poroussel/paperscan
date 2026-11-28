@@ -44,6 +44,7 @@
 {
   [[NSNotificationCenter defaultCenter] removeObserver:self];
   [sctrl release];
+  [scannedImage release];
   [super dealloc];
 }
 
@@ -166,7 +167,10 @@
   NSBitmapImageRep *rep = [info objectForKey:@"image"];
 
   if (rep) {
-    NSImage *img = [[NSImage alloc] initWithSize:[rep size]];
+    NSImage *img;
+
+    ASSIGN(scannedImage, rep);
+    img = [[NSImage alloc] initWithSize:[rep size]];
     [img addRepresentation:rep];
     [imageView setImage:img];
     [img release];
@@ -177,6 +181,45 @@
   [pubScanner setEnabled:YES];
   [pubResolution setEnabled:([[[self selectedScanner] resolutions] count] > 0)];
   [btScan setEnabled:YES];
+}
+
+- (void)saveImage:(id)sender
+{
+  NSSavePanel *panel = [NSSavePanel savePanel];
+  NSString *path, *ext;
+  NSData *data;
+
+  if (!scannedImage)
+    return;
+  [panel setTitle:@"Save Image"];
+  [panel setAllowedFileTypes:
+	   [NSArray arrayWithObjects:@"png", @"tiff", @"tif", @"jpg", @"jpeg", nil]];
+  [panel setNameFieldStringValue:@"scan.png"];
+  if ([panel runModal] != NSOKButton)
+    return;
+
+  path = [panel filename];
+  ext = [[path pathExtension] lowercaseString];
+  if ([ext isEqualToString:@"jpg"] || [ext isEqualToString:@"jpeg"])
+    data = [scannedImage representationUsingType:NSJPEGFileType
+				      properties:[NSDictionary dictionary]];
+  else if ([ext isEqualToString:@"tif"] || [ext isEqualToString:@"tiff"])
+    data = [scannedImage TIFFRepresentationUsingCompression:NSTIFFCompressionLZW
+						     factor:0];
+  else
+    data = [scannedImage representationUsingType:NSPNGFileType
+				      properties:[NSDictionary dictionary]];
+
+  if (!data || ![data writeToFile:path atomically:YES])
+    NSRunAlertPanel(@"Save failed", @"Unable to write %@", @"OK", nil, nil,
+		    path);
+}
+
+- (BOOL)validateMenuItem:(id<NSMenuItem>)item
+{
+  if ([item action] == @selector(saveImage:))
+    return scannedImage != nil;
+  return YES;
 }
 
 @end

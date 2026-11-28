@@ -16,6 +16,10 @@
 	<menuItem title="Help..." action="orderFrontHelpPanel:" keyEquivalent="?"/>
       </menu>
 
+      <menu title="Document">
+	<menuItem title="Save Image..." action="saveImage:" keyEquivalent="s"/>
+      </menu>
+
       <menu title="Windows">
 	<menuItem title="Arrange In Front" action="arrangeInFront:"/>
 	<menuItem title="Miniaturize Window" action="performMiniaturize:" keyEquivalent="m"/>
