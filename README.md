@@ -1,5 +1,31 @@
-Building on Debian/Ubuntu
+# PaperScan
 
-# apt-get install libsane-dev librenaissance-dev libgnustep-gui-dev
-# make
-$ gopen PaperScan.app
+PaperScan is a small GNUstep scanner front-end built on SANE.
+
+## Features
+
+- Lists the scanners SANE finds and lets you pick one
+- Scans the whole scanner bed in the chosen mode (gray, color, ...) and resolution
+- Shows the page while it is being scanned, with a progress bar, and can cancel the scan
+- Rotates the scanned image 90° clockwise
+- Saves the image as PNG, TIFF or JPEG, keeping its resolution
+
+## Dependencies
+
+- GNUstep (base, gui and make)
+- Renaissance
+- SANE
+
+On Debian/Ubuntu:
+
+    # apt-get install libsane-dev librenaissance-dev libgnustep-gui-dev
+
+## Building
+
+    $ . "$(gnustep-config --variable=GNUSTEP_MAKEFILES)/GNUstep.sh"
+    $ make
+    $ gopen PaperScan.app
+
+Sourcing `GNUstep.sh` is only needed if your shell does not already set
+up the GNUstep environment. Build with `make debug=yes` to get debug
+logs when running with `--GNU-Debug=PaperScan`.
