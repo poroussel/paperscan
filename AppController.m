@@ -151,7 +151,7 @@ static NSData *png_with_dpi(NSData *png, int dpi)
   [progress setMinValue:0];
   [progress setMaxValue:1];
   [progress setDoubleValue:0];
-  [imageView setImageScaling:NSScaleProportionally];
+  [imageView setImageScaling:NSImageScaleProportionallyUpOrDown];
   [sctrl buildDeviceList];
 }
 
