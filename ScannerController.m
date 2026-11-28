@@ -338,6 +338,36 @@ static unsigned char sample_at(const unsigned char *line, int i, int depth)
   }
 }
 
+/*
+ * Converts one raw SANE line of the given format into a row of an 8-bit
+ * bitmap. Gray rows have one sample per pixel, the others three; a red,
+ * green or blue frame only fills its own channel of the row.
+ */
+static void convert_line(const unsigned char *line, unsigned char *row,
+			 int width, int depth, SANE_Frame format)
+{
+  int x, c;
+
+  switch (format) {
+  case SANE_FRAME_GRAY:
+    for (x = 0; x < width; x++) {
+      /* In 1-bit gray (lineart) SANE uses 1 for black. */
+      row[x] = depth == 1 ? 255 - sample_at(line, x, depth)
+			  : sample_at(line, x, depth);
+    }
+    break;
+  case SANE_FRAME_RGB:
+    for (x = 0; x < width * 3; x++)
+      row[x] = sample_at(line, x, depth);
+    break;
+  default:
+    c = format - SANE_FRAME_RED;
+    for (x = 0; x < width; x++)
+      row[x * 3 + c] = sample_at(line, x, depth);
+    break;
+  }
+}
+
 - (void)_notifyProgress:(NSNumber *)progress
 {
   [[NSNotificationCenter defaultCenter]
@@ -432,9 +462,10 @@ static unsigned char sample_at(const unsigned char *line, int i, int depth)
   NSData *frame;
   int width = 0, height = 0, depth = 0, bpl = 0, channels = 0;
   BOOL threePass = NO;
+  SANE_Frame format = SANE_FRAME_GRAY;
   NSBitmapImageRep *rep;
   unsigned char *out;
-  int x, y, c;
+  int y, c;
   int dpi;
 
   if (![self openDevice]) {
@@ -458,6 +489,7 @@ static unsigned char sample_at(const unsigned char *line, int i, int depth)
     width = params.pixels_per_line;
     depth = params.depth;
     bpl = params.bytes_per_line;
+    format = params.format;
     switch (params.format) {
     case SANE_FRAME_GRAY:
       channels = 1;
@@ -515,20 +547,12 @@ static unsigned char sample_at(const unsigned char *line, int i, int depth)
 
   for (y = 0; y < height; y++) {
     if (threePass) {
-      for (c = 0; c < 3; c++) {
-	const unsigned char *line = (const unsigned char *)[frames[c] bytes] + y * bpl;
-	for (x = 0; x < width; x++)
-	  out[(y * width + x) * 3 + c] = sample_at(line, x, depth);
-      }
+      for (c = 0; c < 3; c++)
+	convert_line((const unsigned char *)[frames[c] bytes] + y * bpl,
+		     out + y * width * 3, width, depth, SANE_FRAME_RED + c);
     } else {
-      const unsigned char *line = (const unsigned char *)[frames[0] bytes] + y * bpl;
-      for (x = 0; x < width * channels; x++) {
-	unsigned char v = sample_at(line, x, depth);
-	/* In 1-bit gray (lineart) SANE uses 1 for black. */
-	if (depth == 1 && channels == 1)
-	  v = 255 - v;
-	out[y * width * channels + x] = v;
-      }
+      convert_line((const unsigned char *)[frames[0] bytes] + y * bpl,
+		   out + y * width * channels, width, depth, format);
     }
   }
   /* The size in points records the resolution, which TIFF and JPEG
