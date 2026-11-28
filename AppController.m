@@ -137,6 +137,7 @@ static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
   [scanningScanner release];
   [previousImage release];
   [previewImage release];
+  [scanTitle release];
   [super dealloc];
 }
 
@@ -150,7 +151,7 @@ static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
 
   [pubScanner removeAllItems];
   if ([devices count] == 0) {
-    [pubScanner addItemWithTitle:@"None"];
+    [pubScanner addItemWithTitle:NSLocalizedString(@"None", nil)];
     [btScan setEnabled:NO];
     [self updateResolutions:nil];
     [self updateModes:nil];
@@ -190,6 +191,8 @@ static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
 					   selector:@selector(scanUpdated:)
 					       name:PSScanUpdated
 					     object:nil];
+  /* The localized title from the markup, restored after a scan. */
+  ASSIGN(scanTitle, [btScan title]);
   [progress setIndeterminate:NO];
   [progress setMinValue:0];
   [progress setMaxValue:1];
@@ -234,13 +237,13 @@ static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
 
   [pubResolution removeAllItems];
   if (![[scanner resolutions] count]) {
-    [pubResolution addItemWithTitle:@"Default"];
+    [pubResolution addItemWithTitle:NSLocalizedString(@"Default", nil)];
     [pubResolution setEnabled:NO];
     return;
   }
   while ((dpi = [e nextObject])) {
     [pubResolution addItemWithTitle:
-		     [NSString stringWithFormat:@"%@ dpi", dpi]];
+		     [NSString stringWithFormat:NSLocalizedString(@"%@ dpi", nil), dpi]];
     [[pubResolution lastItem] setTag:[dpi intValue]];
   }
   [pubResolution setEnabled:YES];
@@ -255,7 +258,7 @@ static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
 {
   [pubMode removeAllItems];
   if (![[scanner modes] count]) {
-    [pubMode addItemWithTitle:@"Default"];
+    [pubMode addItemWithTitle:NSLocalizedString(@"Default", nil)];
     [pubMode setEnabled:NO];
     return;
   }
@@ -303,7 +306,8 @@ static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
   [pubScanner setEnabled:NO];
   [pubResolution setEnabled:NO];
   [pubMode setEnabled:NO];
-  [btScan setTitle:@" Cancel "];
+  [btScan setTitle:[NSString stringWithFormat:@" %@ ",
+					    NSLocalizedString(@"Cancel", nil)]];
   [progress setIndeterminate:NO];
   [progress setDoubleValue:0];
   ASSIGN(previousImage, [imageView image]);
@@ -328,13 +332,13 @@ static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
     /* Cancelled or failed: show what was there before. */
     [imageView setImage:previousImage];
     if ([info objectForKey:@"error"])
-      NSRunAlertPanel(@"Scan failed", @"%@", @"OK", nil, nil,
+      NSRunAlertPanel(NSLocalizedString(@"Scan failed", nil), @"%@", NSLocalizedString(@"OK", nil), nil, nil,
 		      [info objectForKey:@"error"]);
   }
   DESTROY(previewImage);
   DESTROY(previousImage);
   DESTROY(scanningScanner);
-  [btScan setTitle:@" Scan page "];
+  [btScan setTitle:scanTitle];
   [progress stopAnimation:self];
   [progress setIndeterminate:NO];
   [progress setDoubleValue:0];
@@ -382,7 +386,7 @@ static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
 
   if (!scannedImage)
     return;
-  [panel setTitle:@"Save Image"];
+  [panel setTitle:NSLocalizedString(@"Save Image", nil)];
   [panel setAllowedFileTypes:
 	   [NSArray arrayWithObjects:@"png", @"tiff", @"tif", @"jpg", @"jpeg", nil]];
   [panel setNameFieldStringValue:@"scan.png"];
@@ -404,8 +408,9 @@ static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
 			      / [scannedImage size].width + 0.5));
 
   if (!data || ![data writeToFile:path atomically:YES])
-    NSRunAlertPanel(@"Save failed", @"Unable to write %@", @"OK", nil, nil,
-		    path);
+    NSRunAlertPanel(NSLocalizedString(@"Save failed", nil),
+		    NSLocalizedString(@"Unable to write %@", nil),
+		    NSLocalizedString(@"OK", nil), nil, nil, path);
 }
 
 - (void)rotateImage:(id)sender

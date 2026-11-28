@@ -27,6 +27,7 @@
   Scanner *scanningScanner;   /* non-nil while a scan runs */
   NSImage *previousImage;     /* shown again if the scan fails */
   NSImage *previewImage;      /* the scan being filled in */
+  NSString *scanTitle;        /* the Scan button's title */
 }
 
 - (void)showPrefPanel:(id)sender;

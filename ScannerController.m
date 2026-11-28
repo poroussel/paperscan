@@ -513,7 +513,7 @@ static void convert_line(const unsigned char *line, unsigned char *row,
   if (cancelRequested)
     return NO;
   if (status != SANE_STATUS_EOF) {
-    *error = [NSString stringWithFormat:@"Error reading scan data: %s",
+    *error = [NSString stringWithFormat:NSLocalizedString(@"Error reading scan data: %s", nil),
 		       sane_strstatus(status)];
     return NO;
   }
@@ -535,7 +535,7 @@ static void convert_line(const unsigned char *line, unsigned char *row,
   int dpi;
 
   if (![self openDevice]) {
-    *error = @"Unable to open the scanner";
+    *error = NSLocalizedString(@"Unable to open the scanner", nil);
     return NO;
   }
   /* Mode first: changing it can reset other options. */
@@ -549,29 +549,29 @@ static void convert_line(const unsigned char *line, unsigned char *row,
       goto fail;
     status = sane_start(handle);
     if (status != SANE_STATUS_GOOD) {
-      *error = [NSString stringWithFormat:@"Error starting scan: %s",
+      *error = [NSString stringWithFormat:NSLocalizedString(@"Error starting scan: %s", nil),
 			 sane_strstatus(status)];
       goto fail;
     }
     status = sane_get_parameters(handle, &params);
     if (status != SANE_STATUS_GOOD) {
-      *error = [NSString stringWithFormat:@"Error getting scan parameters: %s",
+      *error = [NSString stringWithFormat:NSLocalizedString(@"Error getting scan parameters: %s", nil),
 			 sane_strstatus(status)];
       goto fail;
     }
     if (params.depth != 1 && params.depth != 8 && params.depth != 16) {
-      *error = [NSString stringWithFormat:@"Unsupported depth: %d",
+      *error = [NSString stringWithFormat:NSLocalizedString(@"Unsupported depth: %d", nil),
 			 params.depth];
       goto fail;
     }
     if (params.format != SANE_FRAME_GRAY && params.format != SANE_FRAME_RGB
 	&& (params.format < SANE_FRAME_RED || params.format > SANE_FRAME_BLUE)) {
-      *error = [NSString stringWithFormat:@"Unsupported frame format: %d",
+      *error = [NSString stringWithFormat:NSLocalizedString(@"Unsupported frame format: %d", nil),
 			 params.format];
       goto fail;
     }
     if (params.pixels_per_line <= 0 || params.bytes_per_line <= 0) {
-      *error = @"The scanner returned no image data";
+      *error = NSLocalizedString(@"The scanner returned no image data", nil);
       goto fail;
     }
 
@@ -589,7 +589,7 @@ static void convert_line(const unsigned char *line, unsigned char *row,
 			  waitUntilDone:NO];
       started = YES;
     } else if (params.pixels_per_line != first.pixels_per_line) {
-      *error = @"The scanner sent frames of different widths";
+      *error = NSLocalizedString(@"The scanner sent frames of different widths", nil);
       goto fail;
     }
 
@@ -754,12 +754,12 @@ static void convert_line(const unsigned char *line, unsigned char *row,
   if (scanThreePass) {
     height = MIN(scanRows[0], MIN(scanRows[1], scanRows[2]));
     if (height <= 0) {
-      *error = @"Incomplete three-pass scan";
+      *error = NSLocalizedString(@"Incomplete three-pass scan", nil);
       return nil;
     }
   }
   if (!scanBuffer || scanWidth <= 0 || height <= 0) {
-    *error = @"The scanner returned no image data";
+    *error = NSLocalizedString(@"The scanner returned no image data", nil);
     return nil;
   }
   rep = [[NSBitmapImageRep alloc]
