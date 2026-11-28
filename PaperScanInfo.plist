@@ -10,7 +10,7 @@
     CopyrightDescription = "Released under GPLv2 or later";
     FullVersionID = "0.2";
     NSExecutable = PaperScan;
-    NSPrincipalClass = AppController;
+    NSPrincipalClass = NSApplication;
     NSRole = Application;
     NSIcon = PaperScan.png;
 }
