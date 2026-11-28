@@ -16,3 +16,4 @@
 "The scanner returned no image data" = "Der Scanner hat keine Bilddaten geliefert";
 "The scanner sent frames of different widths" = "Der Scanner hat Frames unterschiedlicher Breite gesendet";
 "Incomplete three-pass scan" = "Unvollständiger Scan in drei Durchgängen";
+"Cancelling..." = "Abbruch...";

@@ -270,9 +270,12 @@
 {
   Scanner *scanner = [self selectedScanner];
 
-  /* While scanning, the button cancels. */
+  /* While scanning, the button cancels. Some scanners only stop after
+     a while (plustek finishes warming up first). */
   if (scanningScanner) {
     [btScan setEnabled:NO];
+    [btScan setTitle:[NSString stringWithFormat:@" %@ ",
+					    NSLocalizedString(@"Cancelling...", nil)]];
     [scanningScanner cancelScan];
     return;
   }

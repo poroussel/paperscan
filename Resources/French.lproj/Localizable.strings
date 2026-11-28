@@ -16,3 +16,4 @@
 "The scanner returned no image data" = "Le scanner n'a renvoyé aucune image";
 "The scanner sent frames of different widths" = "Le scanner a envoyé des trames de largeurs différentes";
 "Incomplete three-pass scan" = "Numérisation en trois passes incomplète";
+"Cancelling..." = "Annulation...";
