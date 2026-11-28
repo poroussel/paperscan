@@ -33,6 +33,7 @@
   RELEASE(resolutions);
   RELEASE(modes);
   RELEASE(mode);
+  RELEASE(scanPreview);
   RELEASE(scanBuffer);
   RELEASE(deviceLock);
   [super dealloc];
@@ -641,6 +642,40 @@ static void convert_line(const unsigned char *line, unsigned char *row,
   scanThreePass = NO;
   ASSIGN(scanBuffer, [NSMutableData data]);
   [self _growScanBuffer:(scanHeight > 0 ? scanHeight : 0)];
+
+  /* With a known height the buffer never moves, so a bitmap can share
+     its bytes and show the scan as it fills. */
+  DESTROY(scanPreview);
+  if (scanHeight > 0) {
+    unsigned char *planes[1] = { [scanBuffer mutableBytes] };
+
+    scanPreview = [[NSBitmapImageRep alloc]
+		    initWithBitmapDataPlanes:planes
+				  pixelsWide:scanWidth
+				  pixelsHigh:scanHeight
+			       bitsPerSample:8
+			     samplesPerPixel:scanChannels
+				    hasAlpha:NO
+				    isPlanar:NO
+			      colorSpaceName:(scanChannels == 1
+					      ? NSDeviceWhiteColorSpace
+					      : NSDeviceRGBColorSpace)
+				 bytesPerRow:scanWidth * scanChannels
+				bitsPerPixel:8 * scanChannels];
+    if (scanDpi > 0)
+      [scanPreview setSize:NSMakeSize(scanWidth * 72.0 / scanDpi,
+				      scanHeight * 72.0 / scanDpi)];
+    [self _notifyUpdated];
+  }
+}
+
+- (void)_notifyUpdated
+{
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName:PSScanUpdated
+		  object:self
+		userInfo:[NSDictionary dictionaryWithObject:scanPreview
+						     forKey:@"image"]];
 }
 
 /* Makes scanBuffer hold at least rows rows, new rows being white. */
@@ -669,6 +704,11 @@ static void convert_line(const unsigned char *line, unsigned char *row,
 
   if (!scanBuffer || count <= 0)
     return;
+  /* The preview shares the buffer, which must not move under it. */
+  if (scanPreview && first + count > scanHeight)
+    count = scanHeight - first;
+  if (count <= 0)
+    return;
   [self _growScanBuffer:first + count];
   out = (unsigned char *)[scanBuffer mutableBytes] + (NSUInteger)first * rowBytes;
   n = (NSUInteger)count * rowBytes;
@@ -682,6 +722,8 @@ static void convert_line(const unsigned char *line, unsigned char *row,
     scanRows[channel] = MAX(scanRows[channel], first + count);
     scanThreePass = YES;
   }
+  if (scanPreview)
+    [self _notifyUpdated];
 }
 
 /* Returns a bitmap of the rows received, or nil and sets *error. */
@@ -732,10 +774,13 @@ static void convert_line(const unsigned char *line, unsigned char *row,
     info = rep ? [NSDictionary dictionaryWithObject:rep forKey:@"image"]
 	       : [NSDictionary dictionaryWithObject:error forKey:@"error"];
   }
-  DESTROY(scanBuffer);
+  /* Observers stop using the preview when the scan finishes, so the
+     buffer it shares is released afterwards. */
   [[NSNotificationCenter defaultCenter] postNotificationName:PSScanFinished
 						      object:self
 						    userInfo:info];
+  DESTROY(scanPreview);
+  DESTROY(scanBuffer);
 }
 
 - (void)startScan
@@ -763,6 +808,7 @@ static void convert_line(const unsigned char *line, unsigned char *row,
 NSString * const PSDeviceListUpdated = @"PSDeviceListUpdated";
 NSString * const PSScanFinished = @"PSScanFinished";
 NSString * const PSScanProgress = @"PSScanProgress";
+NSString * const PSScanUpdated = @"PSScanUpdated";
 
 static NSLock *devarrayLock;
 static NSMutableArray *devarray;

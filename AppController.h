@@ -25,6 +25,8 @@
   ScannerController *sctrl;
   NSBitmapImageRep *scannedImage;
   Scanner *scanningScanner;   /* non-nil while a scan runs */
+  NSImage *previousImage;     /* shown again if the scan fails */
+  NSImage *previewImage;      /* the scan being filled in */
 }
 
 - (void)showPrefPanel:(id)sender;

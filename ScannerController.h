@@ -33,6 +33,7 @@
   int scanWidth, scanHeight, scanChannels, scanDpi;
   int scanRows[3];        /* rows received, per channel for three-pass */
   BOOL scanThreePass;
+  NSBitmapImageRep *scanPreview;  /* shares scanBuffer's bytes */
 }
 
 - (id)initWithSANEDevice:(SANE_Device *)device;
@@ -60,6 +61,10 @@ extern NSString * const PSScanFinished;
 /* Posted on the main thread during a scan with a "progress" NSNumber
    in userInfo: 0 to 1, or -1 when the scan length is unknown. */
 extern NSString * const PSScanProgress;
+/* Posted on the main thread when the scan starts and as rows arrive, with
+   the partial scan as an "image" (NSBitmapImageRep) in userInfo. The same
+   bitmap is updated in place and only valid until PSScanFinished. */
+extern NSString * const PSScanUpdated;
 
 @interface ScannerController : NSObject
 {

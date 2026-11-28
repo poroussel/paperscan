@@ -98,6 +98,8 @@ static NSData *png_with_dpi(NSData *png, int dpi)
   [sctrl release];
   [scannedImage release];
   [scanningScanner release];
+  [previousImage release];
+  [previewImage release];
   [super dealloc];
 }
 
@@ -146,6 +148,10 @@ static NSData *png_with_dpi(NSData *png, int dpi)
   [[NSNotificationCenter defaultCenter] addObserver:self
 					   selector:@selector(scanProgress:)
 					       name:PSScanProgress
+					     object:nil];
+  [[NSNotificationCenter defaultCenter] addObserver:self
+					   selector:@selector(scanUpdated:)
+					       name:PSScanUpdated
 					     object:nil];
   [progress setIndeterminate:NO];
   [progress setMinValue:0];
@@ -263,6 +269,7 @@ static NSData *png_with_dpi(NSData *png, int dpi)
   [btScan setTitle:@" Cancel "];
   [progress setIndeterminate:NO];
   [progress setDoubleValue:0];
+  ASSIGN(previousImage, [imageView image]);
   ASSIGN(scanningScanner, scanner);
   [scanner startScan];
 }
@@ -280,10 +287,15 @@ static NSData *png_with_dpi(NSData *png, int dpi)
     [img addRepresentation:rep];
     [imageView setImage:img];
     [img release];
-  } else if ([info objectForKey:@"error"]) {
-    NSRunAlertPanel(@"Scan failed", @"%@", @"OK", nil, nil,
-		    [info objectForKey:@"error"]);
+  } else {
+    /* Cancelled or failed: show what was there before. */
+    [imageView setImage:previousImage];
+    if ([info objectForKey:@"error"])
+      NSRunAlertPanel(@"Scan failed", @"%@", @"OK", nil, nil,
+		      [info objectForKey:@"error"]);
   }
+  DESTROY(previewImage);
+  DESTROY(previousImage);
   DESTROY(scanningScanner);
   [btScan setTitle:@" Scan page "];
   [progress stopAnimation:self];
@@ -304,6 +316,24 @@ static NSData *png_with_dpi(NSData *png, int dpi)
     [progress startAnimation:self];
   } else {
     [progress setDoubleValue:value];
+  }
+}
+
+- (void)scanUpdated:(NSNotification *)not
+{
+  NSBitmapImageRep *rep = [[not userInfo] objectForKey:@"image"];
+
+  if ([[previewImage representations] lastObject] != rep) {
+    NSImage *img = [[NSImage alloc] initWithSize:[rep size]];
+
+    [img addRepresentation:rep];
+    ASSIGN(previewImage, img);
+    [img release];
+    [imageView setImage:previewImage];
+  } else {
+    /* The bitmap changed in place; drop any cached rendering. */
+    [previewImage recache];
+    [imageView setNeedsDisplay:YES];
   }
 }
 
