@@ -64,6 +64,43 @@ static NSData *png_with_dpi(NSData *png, int dpi)
   return out;
 }
 
+/*
+ * Returns a copy of rep, an 8-bit meshed bitmap, turned 90 degrees
+ * clockwise, keeping its resolution.
+ */
+static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
+{
+  NSInteger w = [rep pixelsWide], h = [rep pixelsHigh];
+  NSInteger bpp = [rep bitsPerPixel] / 8;
+  NSInteger srcRow = [rep bytesPerRow];
+  const unsigned char *src = [rep bitmapData];
+  unsigned char *dst;
+  NSBitmapImageRep *out;
+  NSInteger x, y;
+
+  if ([rep bitsPerSample] != 8 || [rep isPlanar] || bpp <= 0)
+    return nil;
+  out = [[NSBitmapImageRep alloc]
+	  initWithBitmapDataPlanes:NULL
+			pixelsWide:h
+			pixelsHigh:w
+		     bitsPerSample:8
+		   samplesPerPixel:[rep samplesPerPixel]
+			  hasAlpha:[rep hasAlpha]
+			  isPlanar:NO
+		    colorSpaceName:[rep colorSpaceName]
+		       bytesPerRow:h * bpp
+		      bitsPerPixel:bpp * 8];
+  dst = [out bitmapData];
+  /* Source pixel (x, y) lands at column h - 1 - y of row x. */
+  for (y = 0; y < h; y++)
+    for (x = 0; x < w; x++)
+      memcpy(dst + x * h * bpp + (h - 1 - y) * bpp,
+	     src + y * srcRow + x * bpp, bpp);
+  [out setSize:NSMakeSize([rep size].height, [rep size].width)];
+  return AUTORELEASE(out);
+}
+
 @implementation AppController
 
 + (void)initialize
@@ -371,10 +408,30 @@ static NSData *png_with_dpi(NSData *png, int dpi)
 		    path);
 }
 
+- (void)rotateImage:(id)sender
+{
+  NSBitmapImageRep *rep;
+  NSImage *img;
+
+  if (!scannedImage || scanningScanner)
+    return;
+  rep = rotated_clockwise(scannedImage);
+  if (!rep)
+    return;
+  ASSIGN(scannedImage, rep);
+  img = [[NSImage alloc] initWithSize:[rep size]];
+  [img addRepresentation:rep];
+  [imageView setImage:img];
+  [img release];
+}
+
 - (BOOL)validateMenuItem:(id<NSMenuItem>)item
 {
   if ([item action] == @selector(saveImage:))
     return scannedImage != nil;
+  /* During a scan the view shows the scan, not scannedImage. */
+  if ([item action] == @selector(rotateImage:))
+    return scannedImage != nil && scanningScanner == nil;
   return YES;
 }
 

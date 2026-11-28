@@ -32,6 +32,7 @@
 - (void)showPrefPanel:(id)sender;
 - (void)scanPage:(id)sender;
 - (void)saveImage:(id)sender;
+- (void)rotateImage:(id)sender;
 - (void)setScanner:(id)sender;
 - (void)setResolution:(id)sender;
 - (void)setMode:(id)sender;

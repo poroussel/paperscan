@@ -18,6 +18,7 @@
 
       <menu title="Document">
 	<menuItem title="Save Image..." action="saveImage:" keyEquivalent="s"/>
+	<menuItem title="Rotate 90°" action="rotateImage:" keyEquivalent="r"/>
       </menu>
 
       <menu title="Windows">
