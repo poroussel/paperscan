@@ -12,6 +12,7 @@
 
 #include <sane/sane.h>
 #include <sane/saneopts.h>
+#import "ScannedPage.h"
 
 @interface Scanner : NSObject
 {
@@ -28,12 +29,7 @@
   NSLock *deviceLock;     /* guards closing against cancelScan */
   volatile BOOL cancelRequested;
 
-  /* Image being assembled; used on the main thread only. */
-  NSMutableData *scanBuffer;
-  int scanWidth, scanHeight, scanChannels, scanDpi;
-  int scanRows[3];        /* rows received, per channel for three-pass */
-  BOOL scanThreePass;
-  NSBitmapImageRep *scanPreview;  /* shares scanBuffer's bytes */
+  ScannedPage *page;      /* being scanned; main thread only */
 }
 
 - (id)initWithSANEDevice:(SANE_Device *)device;

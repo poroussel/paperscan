@@ -46,6 +46,7 @@ endif
 #
 PaperScan_HEADER_FILES = \
 AppController.h \
+ScannedPage.h \
 ScannerController.h
 
 #
@@ -53,6 +54,7 @@ ScannerController.h
 #
 PaperScan_OBJC_FILES = \
 AppController.m \
+ScannedPage.m \
 ScannerController.m
 
 #

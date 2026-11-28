@@ -33,8 +33,7 @@
   RELEASE(resolutions);
   RELEASE(modes);
   RELEASE(mode);
-  RELEASE(scanPreview);
-  RELEASE(scanBuffer);
+  RELEASE(page);
   RELEASE(deviceLock);
   [super dealloc];
 }
@@ -628,183 +627,61 @@ static void convert_line(const unsigned char *line, unsigned char *row,
 }
 
 /*
- * Main thread side: assembles the rows into scanBuffer. These methods
- * run in the order the scan thread queued them.
+ * Main thread side: hands the rows to the page. These methods run in
+ * the order the scan thread queued them.
  */
-
-- (void)_scanStarted:(NSDictionary *)info
-{
-  scanWidth = [[info objectForKey:@"width"] intValue];
-  scanHeight = [[info objectForKey:@"height"] intValue];
-  scanChannels = [[info objectForKey:@"channels"] intValue];
-  scanDpi = [[info objectForKey:@"dpi"] intValue];
-  scanRows[0] = scanRows[1] = scanRows[2] = 0;
-  scanThreePass = NO;
-  ASSIGN(scanBuffer, [NSMutableData data]);
-  DESTROY(scanPreview);
-
-  /* With a known height the whole page is shown from the start, white
-     until it is scanned. Otherwise the preview appears with the first
-     rows and grows with them. */
-  if (scanHeight > 0) {
-    [self _growScanBuffer:scanHeight];
-    [self _makePreview:scanHeight];
-    [self _notifyUpdated];
-  }
-}
-
-/*
- * Makes scanPreview show the first height rows of scanBuffer, sharing its
- * bytes. Must be called again whenever scanBuffer may have moved.
- */
-- (void)_makePreview:(int)height
-{
-  unsigned char *planes[1] = { [scanBuffer mutableBytes] };
-
-  DESTROY(scanPreview);
-  scanPreview = [[NSBitmapImageRep alloc]
-		  initWithBitmapDataPlanes:planes
-				pixelsWide:scanWidth
-				pixelsHigh:height
-			     bitsPerSample:8
-			   samplesPerPixel:scanChannels
-				  hasAlpha:NO
-				  isPlanar:NO
-			    colorSpaceName:(scanChannels == 1
-					    ? NSDeviceWhiteColorSpace
-					    : NSDeviceRGBColorSpace)
-			       bytesPerRow:scanWidth * scanChannels
-			      bitsPerPixel:8 * scanChannels];
-  if (scanDpi > 0)
-    [scanPreview setSize:NSMakeSize(scanWidth * 72.0 / scanDpi,
-				    height * 72.0 / scanDpi)];
-}
 
 - (void)_notifyUpdated
 {
+  if (![page preview])
+    return;
   [[NSNotificationCenter defaultCenter]
     postNotificationName:PSScanUpdated
 		  object:self
-		userInfo:[NSDictionary dictionaryWithObject:scanPreview
+		userInfo:[NSDictionary dictionaryWithObject:[page preview]
 						     forKey:@"image"]];
 }
 
-/*
- * Makes scanBuffer hold at least rows rows, new rows being white. When
- * the height is unknown it at least doubles, so it is rarely reallocated.
- */
-- (void)_growScanBuffer:(int)rows
+- (void)_scanStarted:(NSDictionary *)info
 {
-  NSUInteger rowBytes = (NSUInteger)scanWidth * scanChannels;
-  NSUInteger oldLength = [scanBuffer length];
-  NSUInteger newLength = (NSUInteger)rows * rowBytes;
-
-  if (newLength <= oldLength)
-    return;
-  if (scanHeight <= 0)
-    newLength = MAX(newLength, 2 * oldLength);
-  [scanBuffer setLength:newLength];
-  memset((unsigned char *)[scanBuffer mutableBytes] + oldLength, 255,
-	 newLength - oldLength);
+  page = [[ScannedPage alloc]
+	   initWithWidth:[[info objectForKey:@"width"] intValue]
+		  height:[[info objectForKey:@"height"] intValue]
+		channels:[[info objectForKey:@"channels"] intValue]
+		     dpi:[[info objectForKey:@"dpi"] intValue]];
+  [self _notifyUpdated];
 }
 
 - (void)_receiveRows:(NSDictionary *)info
 {
-  NSData *rows = [info objectForKey:@"rows"];
-  int first = [[info objectForKey:@"first"] intValue];
-  int channel = [[info objectForKey:@"channel"] intValue];
-  int rowBytes = scanWidth * scanChannels;
-  int count = [rows length] / rowBytes;
-  const unsigned char *in = [rows bytes];
-  unsigned char *out;
-  NSUInteger i, n;
-
-  if (!scanBuffer || count <= 0)
-    return;
-  /* With a known height the preview is sized for it: ignore extra rows. */
-  if (scanHeight > 0 && first + count > scanHeight)
-    count = scanHeight - first;
-  if (count <= 0)
-    return;
-  [self _growScanBuffer:first + count];
-  out = (unsigned char *)[scanBuffer mutableBytes] + (NSUInteger)first * rowBytes;
-  n = (NSUInteger)count * rowBytes;
-  if (channel < 0) {
-    memcpy(out, in, n);
-    scanRows[0] = MAX(scanRows[0], first + count);
-  } else {
-    /* A three-pass frame only carries its own channel. */
-    for (i = channel; i < n; i += 3)
-      out[i] = in[i];
-    scanRows[channel] = MAX(scanRows[channel], first + count);
-    scanThreePass = YES;
-  }
-  /* Growing may have moved the buffer, and the preview gets taller. */
-  if (scanHeight <= 0)
-    [self _makePreview:MAX(scanRows[0], MAX(scanRows[1], scanRows[2]))];
+  [page addRows:[info objectForKey:@"rows"]
+	  first:[[info objectForKey:@"first"] intValue]
+	channel:[[info objectForKey:@"channel"] intValue]];
   [self _notifyUpdated];
-}
-
-/* Returns a bitmap of the rows received, or nil and sets *error. */
-- (NSBitmapImageRep *)_assembledImage:(NSString **)error
-{
-  NSBitmapImageRep *rep;
-  int height = scanRows[0];
-
-  if (scanThreePass) {
-    height = MIN(scanRows[0], MIN(scanRows[1], scanRows[2]));
-    if (height <= 0) {
-      *error = NSLocalizedString(@"Incomplete three-pass scan", nil);
-      return nil;
-    }
-  }
-  if (!scanBuffer || scanWidth <= 0 || height <= 0) {
-    *error = NSLocalizedString(@"The scanner returned no image data", nil);
-    return nil;
-  }
-  rep = [[NSBitmapImageRep alloc]
-	  initWithBitmapDataPlanes:NULL
-			pixelsWide:scanWidth
-			pixelsHigh:height
-		     bitsPerSample:8
-		   samplesPerPixel:scanChannels
-			  hasAlpha:NO
-			  isPlanar:NO
-		    colorSpaceName:(scanChannels == 1 ? NSDeviceWhiteColorSpace
-						      : NSDeviceRGBColorSpace)
-		       bytesPerRow:scanWidth * scanChannels
-		      bitsPerPixel:8 * scanChannels];
-  memcpy([rep bitmapData], [scanBuffer bytes],
-	 (NSUInteger)height * scanWidth * scanChannels);
-  /* The size in points records the resolution, which TIFF and JPEG
-     files store. */
-  if (scanDpi > 0)
-    [rep setSize:NSMakeSize(scanWidth * 72.0 / scanDpi, height * 72.0 / scanDpi)];
-  return AUTORELEASE(rep);
 }
 
 - (void)_scanEnded:(NSDictionary *)info
 {
   NSBitmapImageRep *rep;
-  NSString *error = nil;
+  NSString *error = NSLocalizedString(@"The scanner returned no image data", nil);
 
   if ([info count] == 0) {
-    rep = [self _assembledImage:&error];
+    rep = [page image:&error];
     info = rep ? [NSDictionary dictionaryWithObject:rep forKey:@"image"]
 	       : [NSDictionary dictionaryWithObject:error forKey:@"error"];
   }
   /* Observers stop using the preview when the scan finishes, so the
-     buffer it shares is released afterwards. */
+     page it shares is released afterwards. */
   [[NSNotificationCenter defaultCenter] postNotificationName:PSScanFinished
 						      object:self
 						    userInfo:info];
-  DESTROY(scanPreview);
-  DESTROY(scanBuffer);
+  DESTROY(page);
 }
 
 - (void)startScan
 {
   cancelRequested = NO;
+  DESTROY(page);
   [NSThread detachNewThreadSelector:@selector(_scanThread:)
 			   toTarget:self
 			 withObject:nil];
