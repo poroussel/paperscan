@@ -17,3 +17,7 @@
 "The scanner sent frames of different widths" = "Le scanner a envoyé des trames de largeurs différentes";
 "Incomplete three-pass scan" = "Numérisation en trois passes incomplète";
 "Cancelling..." = "Annulation...";
+"Save the previous scan?" = "Enregistrer la numérisation précédente ?";
+"The last scanned image has not been saved. The new scan will replace it." = "La dernière image numérisée n'a pas été enregistrée. La nouvelle numérisation va la remplacer.";
+"Save" = "Enregistrer";
+"Don't Save" = "Ne pas enregistrer";

@@ -17,3 +17,7 @@
 "The scanner sent frames of different widths" = "De scanner stuurde frames van verschillende breedte";
 "Incomplete three-pass scan" = "Onvolledige scan in drie doorgangen";
 "Cancelling..." = "Annuleren...";
+"Save the previous scan?" = "Vorige scan bewaren?";
+"The last scanned image has not been saved. The new scan will replace it." = "De laatst gescande afbeelding is niet bewaard. De nieuwe scan zal haar vervangen.";
+"Save" = "Bewaren";
+"Don't Save" = "Niet bewaren";

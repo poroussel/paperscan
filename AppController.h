@@ -28,6 +28,7 @@
 
   ScannerController *sctrl;
   ScannedPage *scannedPage;   /* the last finished scan */
+  BOOL pageUnsaved;           /* scannedPage changed since last saved */
   Scanner *scanningScanner;   /* non-nil while a scan runs */
   NSImage *previousImage;     /* shown again if the scan fails */
   NSImage *previewImage;      /* the scan being filled in */

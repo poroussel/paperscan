@@ -17,3 +17,7 @@
 "The scanner sent frames of different widths" = "El escáner envió tramas de anchos distintos";
 "Incomplete three-pass scan" = "Escaneo de tres pasadas incompleto";
 "Cancelling..." = "Cancelando...";
+"Save the previous scan?" = "¿Guardar el escaneo anterior?";
+"The last scanned image has not been saved. The new scan will replace it." = "La última imagen escaneada no se ha guardado. El nuevo escaneo la reemplazará.";
+"Save" = "Guardar";
+"Don't Save" = "No guardar";

@@ -12,6 +12,10 @@
 #import <Renaissance/Renaissance.h>
 #import "AppController.h"
 
+@interface AppController (Private)
+- (BOOL)_savePage;
+@end
+
 @implementation AppController
 
 + (void)initialize
@@ -266,6 +270,28 @@
   [[self selectedScanner] setResolution:[[pubResolution selectedItem] tag]];
 }
 
+/*
+ * Offers to save the last scan before it is replaced. Returns NO if the
+ * user cancels, or chose to save and the page was not saved.
+ */
+- (BOOL)_confirmDiscardPage
+{
+  if (!scannedPage || !pageUnsaved)
+    return YES;
+  switch (NSRunAlertPanel(NSLocalizedString(@"Save the previous scan?", nil),
+			  NSLocalizedString(@"The last scanned image has not been saved. The new scan will replace it.", nil),
+			  NSLocalizedString(@"Save", nil),
+			  NSLocalizedString(@"Don't Save", nil),
+			  NSLocalizedString(@"Cancel", nil))) {
+  case NSAlertDefaultReturn:
+    return [self _savePage];
+  case NSAlertAlternateReturn:
+    return YES;
+  default:
+    return NO;
+  }
+}
+
 - (void)scanPage:(id)sender
 {
   Scanner *scanner = [self selectedScanner];
@@ -279,7 +305,7 @@
     [scanningScanner cancelScan];
     return;
   }
-  if (!scanner)
+  if (!scanner || ![self _confirmDiscardPage])
     return;
   /* The scanner's device stays open until the scan finishes. */
   [pubScanner setEnabled:NO];
@@ -313,6 +339,7 @@
 
   if (page) {
     ASSIGN(scannedPage, page);
+    pageUnsaved = YES;
     [self _showScannedPage];
   } else {
     /* Cancelled or failed: show what was there before. */
@@ -365,28 +392,38 @@
   }
 }
 
-- (void)saveImage:(id)sender
+/* Asks where to save the page and saves it. Returns YES once saved. */
+- (BOOL)_savePage
 {
   NSSavePanel *panel = [NSSavePanel savePanel];
   NSString *path;
   NSData *data;
 
   if (!scannedPage)
-    return;
+    return NO;
   [panel setTitle:NSLocalizedString(@"Save Image", nil)];
   [panel setAllowedFileTypes:
 	   [NSArray arrayWithObjects:@"png", @"tiff", @"tif", @"jpg", @"jpeg", nil]];
   [panel setNameFieldStringValue:@"scan.png"];
   if ([panel runModal] != NSOKButton)
-    return;
+    return NO;
 
   path = [panel filename];
   data = [scannedPage dataForFileType:[path pathExtension]];
 
-  if (!data || ![data writeToFile:path atomically:YES])
+  if (!data || ![data writeToFile:path atomically:YES]) {
     NSRunAlertPanel(NSLocalizedString(@"Save failed", nil),
 		    NSLocalizedString(@"Unable to write %@", nil),
 		    NSLocalizedString(@"OK", nil), nil, nil, path);
+    return NO;
+  }
+  pageUnsaved = NO;
+  return YES;
+}
+
+- (void)saveImage:(id)sender
+{
+  [self _savePage];
 }
 
 - (void)rotateImage:(id)sender
@@ -394,6 +431,7 @@
   if (!scannedPage || scanningScanner)
     return;
   [scannedPage rotate];
+  pageUnsaved = YES;
   [self _showScannedPage];
 }
 
