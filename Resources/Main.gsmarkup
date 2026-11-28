@@ -2,7 +2,7 @@
 <!DOCTYPE gsmarkup>
 <gsmarkup>
   <objects>
-    <window id="mainWindow" minWidth="400" minHeight="400" autosaveName="MainWindow">
+    <window id="mainWindow" title="PaperScan" minWidth="400" minHeight="400" autosaveName="MainWindow">
       <vbox>
 	<hbox>
 	  <label textAlignment="right">Source :</label>
