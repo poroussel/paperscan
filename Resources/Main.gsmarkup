@@ -6,12 +6,7 @@
       <vbox>
 	<hbox>
 	  <label textAlignment="right">Source :</label>
-	  <popUpButton target="#NSOwner" action="setScanner:" id="scanner" nextKeyView="#resolution" halign="expand">
-	    <popUpButtonItem tag="-1" title="None" />
-	  </popUpButton>
-
-	  <label textAlignment="right">Resolution :</label>
-	  <popUpButton target="#NSOwner" action="setResolution:" id="resolution" nextKeyView="#scanbutton" halign="expand">
+	  <popUpButton target="#NSOwner" action="setScanner:" id="scanner" nextKeyView="#mode" halign="expand">
 	    <popUpButtonItem tag="-1" title="None" />
 	  </popUpButton>
 
@@ -20,7 +15,12 @@
 
 	<hbox>
 	  <label textAlignment="right">Mode :</label>
-	  <popUpButton target="#NSOwner" action="setMode:" id="mode" halign="expand">
+	  <popUpButton target="#NSOwner" action="setMode:" id="mode" nextKeyView="#resolution" halign="expand">
+	    <popUpButtonItem tag="-1" title="None" />
+	  </popUpButton>
+
+	  <label textAlignment="right">Resolution :</label>
+	  <popUpButton target="#NSOwner" action="setResolution:" id="resolution" nextKeyView="#scanbutton" halign="expand">
 	    <popUpButtonItem tag="-1" title="None" />
 	  </popUpButton>
 	</hbox>
