@@ -142,14 +142,18 @@ static NSArray *resolutions_in_range(const SANE_Range *range, SANE_Value_Type ty
   return list;
 }
 
-/* Reads the available scan modes and the current one from the open device. */
-- (void)_readModes
+/*
+ * Reads the available scan modes from the open device. Returns its
+ * current mode, or nil if the mode cannot be set.
+ */
+- (NSString *)_readModes
 {
   const SANE_Option_Descriptor *odr;
   NSMutableArray *list = [NSMutableArray array];
   SANE_Int index;
   const SANE_String_Const *s;
   char *value;
+  NSString *current = nil;
 
   index = [self _optionIndex:SANE_NAME_SCAN_MODE descriptor:&odr];
   if (index < 0 || !SANE_OPTION_IS_ACTIVE(odr->cap)
@@ -157,7 +161,7 @@ static NSArray *resolutions_in_range(const SANE_Range *range, SANE_Value_Type ty
       || odr->type != SANE_TYPE_STRING
       || odr->constraint_type != SANE_CONSTRAINT_STRING_LIST) {
     NSDebugLLog(@"PaperScan", @"%@: no settable mode option", model);
-    return;
+    return nil;
   }
 
   for (s = odr->constraint.string_list; *s; s++)
@@ -166,28 +170,32 @@ static NSArray *resolutions_in_range(const SANE_Range *range, SANE_Value_Type ty
   value = malloc(odr->size);
   if (value && sane_control_option(handle, index, SANE_ACTION_GET_VALUE,
 				   value, NULL) == SANE_STATUS_GOOD)
-    mode = [[NSString alloc] initWithUTF8String:value];
+    current = [NSString stringWithUTF8String:value];
   free(value);
 
-  NSDebugLLog(@"PaperScan", @"%@: modes %@, current %@", model, list, mode);
+  NSDebugLLog(@"PaperScan", @"%@: modes %@, current %@", model, list, current);
   modes = [list copy];
+  return current;
 }
 
-/* Reads the available resolutions and the current one from the open device. */
-- (void)_readResolutions
+/*
+ * Reads the available resolutions from the open device. Returns its
+ * current resolution in dpi, or 0 if the resolution cannot be set.
+ */
+- (int)_readResolutions
 {
   const SANE_Option_Descriptor *odr;
   NSMutableArray *list = [NSMutableArray array];
   SANE_Int index;
   SANE_Word value;
-  int i;
+  int i, current = 0;
 
   index = [self _optionIndex:SANE_NAME_SCAN_RESOLUTION descriptor:&odr];
   if (index < 0 || !SANE_OPTION_IS_ACTIVE(odr->cap)
       || !SANE_OPTION_IS_SETTABLE(odr->cap)
       || (odr->type != SANE_TYPE_INT && odr->type != SANE_TYPE_FIXED)) {
     NSDebugLLog(@"PaperScan", @"%@: no settable resolution option", model);
-    return;
+    return 0;
   }
 
   switch (odr->constraint_type) {
@@ -206,18 +214,19 @@ static NSArray *resolutions_in_range(const SANE_Range *range, SANE_Value_Type ty
 
   if (sane_control_option(handle, index, SANE_ACTION_GET_VALUE, &value, NULL)
       == SANE_STATUS_GOOD)
-    resolution = word_to_dpi(value, odr->type);
+    current = word_to_dpi(value, odr->type);
 
   /* Keep the device's current value selectable. */
-  if (resolution > 0
-      && ![list containsObject:[NSNumber numberWithInt:resolution]]) {
-    [list addObject:[NSNumber numberWithInt:resolution]];
+  if (current > 0
+      && ![list containsObject:[NSNumber numberWithInt:current]]) {
+    [list addObject:[NSNumber numberWithInt:current]];
     [list sortUsingSelector:@selector(compare:)];
   }
 
   NSDebugLLog(@"PaperScan", @"%@: resolutions %@, current %d",
-	      model, list, resolution);
+	      model, list, current);
   resolutions = [list copy];
+  return current;
 }
 
 /*
@@ -233,25 +242,14 @@ static NSString * const PSScannersDefault = @"Scanners";
   return [NSString stringWithFormat:@"%@ %@", vendor, model];
 }
 
-/* Selects the saved mode and resolution, if the device still offers them. */
-- (void)_loadPreferences
+/* Returns the preferences saved for this scanner model, or nil. */
+- (NSDictionary *)_preferences
 {
   NSDictionary *all, *prefs;
-  id value;
 
   all = [[NSUserDefaults standardUserDefaults] dictionaryForKey:PSScannersDefault];
   prefs = [all objectForKey:[self _preferencesKey]];
-  if (![prefs isKindOfClass:[NSDictionary class]])
-    return;
-  value = [prefs objectForKey:@"Mode"];
-  if ([value isKindOfClass:[NSString class]] && [modes containsObject:value])
-    ASSIGN(mode, value);
-  /* Numbers may come back as strings from the defaults database. */
-  value = [prefs objectForKey:@"Resolution"];
-  if ([value respondsToSelector:@selector(intValue)]
-      && [resolutions containsObject:[NSNumber numberWithInt:[value intValue]]])
-    resolution = [value intValue];
-  NSDebugLLog(@"PaperScan", @"%@: preferences %@", model, prefs);
+  return [prefs isKindOfClass:[NSDictionary class]] ? prefs : nil;
 }
 
 /* Saves the mode and resolution used, as the ones to select next time. */
@@ -274,16 +272,41 @@ static NSString * const PSScannersDefault = @"Scanners";
 
 - (void)readOptions
 {
+  NSDictionary *prefs = [self _preferences];
+  NSString *current;
+  id pref;
+  int dpi;
+
   DESTROY(modes);
-  DESTROY(mode);
   DESTROY(resolutions);
-  resolution = 0;
-  if (![self openDevice])
+  if (![self openDevice]) {
+    DESTROY(mode);
+    resolution = 0;
     return;
-  [self _readModes];
-  [self _readResolutions];
+  }
+  /* Each setting keeps the value chosen if the device still offers it,
+     else takes the saved preference, else the device's own value. */
+  current = [self _readModes];
+  if (!mode || ![modes containsObject:mode]) {
+    pref = [prefs objectForKey:@"Mode"];
+    if ([pref isKindOfClass:[NSString class]] && [modes containsObject:pref])
+      ASSIGN(mode, pref);
+    else
+      ASSIGN(mode, current);
+  }
+  /* The other options can depend on the mode. */
+  [self _applyMode];
+  dpi = [self _readResolutions];
+  if (![resolutions containsObject:[NSNumber numberWithInt:resolution]]) {
+    /* Numbers may come back as strings from the defaults database. */
+    pref = [prefs objectForKey:@"Resolution"];
+    if ([pref respondsToSelector:@selector(intValue)]
+	&& [resolutions containsObject:[NSNumber numberWithInt:[pref intValue]]])
+      resolution = [pref intValue];
+    else
+      resolution = dpi;
+  }
   [self closeDevice];
-  [self _loadPreferences];
 }
 
 - (NSArray *)modes

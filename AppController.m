@@ -193,7 +193,12 @@
 
 - (void)setMode:(id)sender
 {
-  [[self selectedScanner] setMode:[pubMode titleOfSelectedItem]];
+  Scanner *scanner = [self selectedScanner];
+
+  [scanner setMode:[pubMode titleOfSelectedItem]];
+  /* Which resolutions the device offers can depend on the mode. */
+  [scanner readOptions];
+  [self updateResolutions:scanner];
 }
 
 - (void)setResolution:(id)sender

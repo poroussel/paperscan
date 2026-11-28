@@ -38,8 +38,10 @@
 - (BOOL)openDevice;
 - (void)closeDevice;
 - (BOOL)isOpen;
-/* Reads the device's modes and resolutions, then selects the ones last
-   used with this scanner model if it still offers them. */
+/* Reads the device's modes, and its resolutions for the chosen mode.
+   Each setting keeps the value chosen if the device still offers
+   it, else takes the one last used with this scanner model, else the
+   device's own. Call it again after changing the mode. */
 - (void)readOptions;
 - (NSArray *)resolutions;
 - (int)resolution;
