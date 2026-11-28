@@ -2,13 +2,13 @@
     ApplicationDescription = "Obvious image scanner based on SANE";
     ApplicationIcon = PaperScan.png;
     ApplicationName = PaperScan;
-    ApplicationRelease = "0.2";
+    ApplicationRelease = "0.3";
     Authors = (
 	"Philippe Roussel <p.o.roussel@free.fr>"
     );
     Copyright = "Copyright (C) 2012-2026 Philippe Roussel";
     CopyrightDescription = "Released under GPLv2 or later";
-    FullVersionID = "0.2";
+    FullVersionID = "0.3";
     NSExecutable = PaperScan;
     NSPrincipalClass = NSApplication;
     NSRole = Application;
