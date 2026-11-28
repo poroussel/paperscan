@@ -31,6 +31,8 @@
   RELEASE(model);
   RELEASE(type);
   RELEASE(resolutions);
+  RELEASE(modes);
+  RELEASE(mode);
   RELEASE(deviceLock);
   [super dealloc];
 }
@@ -139,7 +141,39 @@ static NSArray *resolutions_in_range(const SANE_Range *range, SANE_Value_Type ty
   return list;
 }
 
-- (void)readOptions
+/* Reads the available scan modes and the current one from the open device. */
+- (void)_readModes
+{
+  const SANE_Option_Descriptor *odr;
+  NSMutableArray *list = [NSMutableArray array];
+  SANE_Int index;
+  const SANE_String_Const *s;
+  char *value;
+
+  index = [self _optionIndex:SANE_NAME_SCAN_MODE descriptor:&odr];
+  if (index < 0 || !SANE_OPTION_IS_ACTIVE(odr->cap)
+      || !SANE_OPTION_IS_SETTABLE(odr->cap)
+      || odr->type != SANE_TYPE_STRING
+      || odr->constraint_type != SANE_CONSTRAINT_STRING_LIST) {
+    NSDebugLLog(@"PaperScan", @"%@: no settable mode option", model);
+    return;
+  }
+
+  for (s = odr->constraint.string_list; *s; s++)
+    [list addObject:[NSString stringWithUTF8String:*s]];
+
+  value = malloc(odr->size);
+  if (value && sane_control_option(handle, index, SANE_ACTION_GET_VALUE,
+				   value, NULL) == SANE_STATUS_GOOD)
+    mode = [[NSString alloc] initWithUTF8String:value];
+  free(value);
+
+  NSDebugLLog(@"PaperScan", @"%@: modes %@, current %@", model, list, mode);
+  modes = [list copy];
+}
+
+/* Reads the available resolutions and the current one from the open device. */
+- (void)_readResolutions
 {
   const SANE_Option_Descriptor *odr;
   NSMutableArray *list = [NSMutableArray array];
@@ -147,17 +181,11 @@ static NSArray *resolutions_in_range(const SANE_Range *range, SANE_Value_Type ty
   SANE_Word value;
   int i;
 
-  DESTROY(resolutions);
-  resolution = 0;
-  if (![self openDevice])
-    return;
-
   index = [self _optionIndex:SANE_NAME_SCAN_RESOLUTION descriptor:&odr];
   if (index < 0 || !SANE_OPTION_IS_ACTIVE(odr->cap)
       || !SANE_OPTION_IS_SETTABLE(odr->cap)
       || (odr->type != SANE_TYPE_INT && odr->type != SANE_TYPE_FIXED)) {
     NSDebugLLog(@"PaperScan", @"%@: no settable resolution option", model);
-    [self closeDevice];
     return;
   }
 
@@ -189,7 +217,58 @@ static NSArray *resolutions_in_range(const SANE_Range *range, SANE_Value_Type ty
   NSDebugLLog(@"PaperScan", @"%@: resolutions %@, current %d",
 	      model, list, resolution);
   resolutions = [list copy];
+}
+
+- (void)readOptions
+{
+  DESTROY(modes);
+  DESTROY(mode);
+  DESTROY(resolutions);
+  resolution = 0;
+  if (![self openDevice])
+    return;
+  [self _readModes];
+  [self _readResolutions];
   [self closeDevice];
+}
+
+- (NSArray *)modes
+{
+  return modes;
+}
+
+- (NSString *)mode
+{
+  return mode;
+}
+
+- (void)setMode:(NSString *)aMode
+{
+  ASSIGN(mode, aMode);
+}
+
+/* Sends the chosen mode to the open device. */
+- (void)_applyMode
+{
+  const SANE_Option_Descriptor *odr;
+  SANE_Int index;
+  SANE_Status status;
+  char *value;
+
+  if (!mode)
+    return;
+  index = [self _optionIndex:SANE_NAME_SCAN_MODE descriptor:&odr];
+  if (index < 0 || odr->type != SANE_TYPE_STRING)
+    return;
+  /* The value buffer must be the option's full size. */
+  value = calloc(1, odr->size);
+  if (!value)
+    return;
+  strncpy(value, [mode UTF8String], odr->size - 1);
+  status = sane_control_option(handle, index, SANE_ACTION_SET_VALUE, value, NULL);
+  if (status != SANE_STATUS_GOOD)
+    NSLog(@"Error setting mode to %@: %s", mode, sane_strstatus(status));
+  free(value);
 }
 
 - (NSArray *)resolutions
@@ -362,6 +441,8 @@ static unsigned char sample_at(const unsigned char *line, int i, int depth)
     *error = @"Unable to open the scanner";
     return nil;
   }
+  /* Mode first: changing it can reset other options. */
+  [self _applyMode];
   [self _applyResolution];
   dpi = [self _deviceResolution];
 

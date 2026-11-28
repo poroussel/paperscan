@@ -23,6 +23,8 @@
   SANE_Handle handle;
   NSArray *resolutions;   /* NSNumbers in dpi, nil if not settable */
   int resolution;         /* dpi to scan at, 0 for the device default */
+  NSArray *modes;         /* NSStrings, nil if not settable */
+  NSString *mode;         /* mode to scan in, nil for the device default */
   NSLock *deviceLock;     /* guards closing against cancelScan */
   volatile BOOL cancelRequested;
 }
@@ -36,6 +38,9 @@
 - (NSArray *)resolutions;
 - (int)resolution;
 - (void)setResolution:(int)dpi;
+- (NSArray *)modes;
+- (NSString *)mode;
+- (void)setMode:(NSString *)aMode;
 - (void)startScan;
 - (void)cancelScan;
 @end

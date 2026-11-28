@@ -17,6 +17,7 @@
 {
   IBOutlet NSPopUpButton *pubScanner;
   IBOutlet NSPopUpButton *pubResolution;
+  IBOutlet NSPopUpButton *pubMode;
   IBOutlet NSImageView *imageView;
   IBOutlet NSButton *btScan;
   IBOutlet NSProgressIndicator *progress;
@@ -31,8 +32,10 @@
 - (void)saveImage:(id)sender;
 - (void)setScanner:(id)sender;
 - (void)setResolution:(id)sender;
+- (void)setMode:(id)sender;
 - (Scanner *)selectedScanner;
 - (void)updateResolutions:(Scanner *)scanner;
+- (void)updateModes:(Scanner *)scanner;
 
 @end
 

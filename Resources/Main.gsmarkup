@@ -18,6 +18,13 @@
 	  <button title=" Scan page " enabled="no" id="scanbutton" action="scanPage:" target="#NSOwner" />
 	</hbox>
 
+	<hbox>
+	  <label textAlignment="right">Mode :</label>
+	  <popUpButton target="#NSOwner" action="setMode:" id="mode" halign="expand">
+	    <popUpButtonItem tag="-1" title="None" />
+	  </popUpButton>
+	</hbox>
+
 	<view instanceOf="NSProgressIndicator" id="progress" height="16" halign="expand" />
 
 	<image id="image" halign="expand" valign="expand" frameStyle="photo" hasFrame="yes" />
@@ -29,6 +36,7 @@
   <connectors>
     <outlet source="#NSOwner" target="#scanner" key="pubScanner" />
     <outlet source="#NSOwner" target="#resolution" key="pubResolution" />
+    <outlet source="#NSOwner" target="#mode" key="pubMode" />
     <outlet source="#NSOwner" target="#scanbutton" key="btScan" />
     <outlet source="#NSOwner" target="#image" key="imageView" />
     <outlet source="#NSOwner" target="#progress" key="progress" />

@@ -112,6 +112,7 @@ static NSData *png_with_dpi(NSData *png, int dpi)
     [pubScanner addItemWithTitle:@"None"];
     [btScan setEnabled:NO];
     [self updateResolutions:nil];
+    [self updateModes:nil];
     return;
   }
   while ((scanner = [e nextObject])) {
@@ -195,13 +196,36 @@ static NSData *png_with_dpi(NSData *png, int dpi)
     [self setResolution:pubResolution];
 }
 
+/* Fills the mode popup from the scanner's options. */
+- (void)updateModes:(Scanner *)scanner
+{
+  [pubMode removeAllItems];
+  if (![[scanner modes] count]) {
+    [pubMode addItemWithTitle:@"Default"];
+    [pubMode setEnabled:NO];
+    return;
+  }
+  [pubMode addItemsWithTitles:[scanner modes]];
+  [pubMode setEnabled:YES];
+  if ([scanner mode] && [pubMode indexOfItemWithTitle:[scanner mode]] >= 0)
+    [pubMode selectItemWithTitle:[scanner mode]];
+  else
+    [self setMode:pubMode];
+}
+
 - (void)setScanner:(id)sender
 {
   Scanner *scanner = [self selectedScanner];
 
   [btScan setEnabled:(scanner != nil)];
   [scanner readOptions];
+  [self updateModes:scanner];
   [self updateResolutions:scanner];
+}
+
+- (void)setMode:(id)sender
+{
+  [[self selectedScanner] setMode:[pubMode titleOfSelectedItem]];
 }
 
 - (void)setResolution:(id)sender
@@ -224,6 +248,7 @@ static NSData *png_with_dpi(NSData *png, int dpi)
   /* The scanner's device stays open until the scan finishes. */
   [pubScanner setEnabled:NO];
   [pubResolution setEnabled:NO];
+  [pubMode setEnabled:NO];
   [btScan setTitle:@" Cancel "];
   [progress setIndeterminate:NO];
   [progress setDoubleValue:0];
@@ -255,6 +280,7 @@ static NSData *png_with_dpi(NSData *png, int dpi)
   [progress setDoubleValue:0];
   [pubScanner setEnabled:YES];
   [pubResolution setEnabled:([[[self selectedScanner] resolutions] count] > 0)];
+  [pubMode setEnabled:([[[self selectedScanner] modes] count] > 0)];
   [btScan setEnabled:YES];
 }
 
