@@ -21,15 +21,22 @@ APP_NAME = PaperScan
 #
 # Resource files
 #
+PaperScan_RESOURCE_FILES_DIR = Resources
 PaperScan_RESOURCE_FILES = \
-Resources/Main.gsmarkup \
-Resources/PaperScan.png
+Main.gsmarkup \
+PaperScan.png
+
+PaperScan_LANGUAGES = French Spanish Italian German Dutch Portuguese
+PaperScan_LOCALIZED_RESOURCE_FILES = \
+Main.strings \
+MainMenu-GNUstep.strings \
+Localizable.strings
 
 ifeq ($(FOUNDATION_LIB), apple)
-PaperScan_RESOURCE_FILES += Resources/MainMenu-OSX.gsmarkup
+PaperScan_RESOURCE_FILES += MainMenu-OSX.gsmarkup
 PaperScan_MAIN_MARKUP_FILE = MainMenu-OSX.gsmarkup
 else
-PaperScan_RESOURCE_FILES += Resources/MainMenu-GNUstep.gsmarkup
+PaperScan_RESOURCE_FILES += MainMenu-GNUstep.gsmarkup
 PaperScan_MAIN_MARKUP_FILE = MainMenu-GNUstep.gsmarkup
 endif
 
