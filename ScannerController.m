@@ -325,6 +325,42 @@ static NSArray *resolutions_in_range(const SANE_Range *range, SANE_Value_Type ty
 	  resolution, word_to_dpi(value, odr->type));
 }
 
+/*
+ * Sets a scan area option of the open device to the minimum or maximum
+ * of its range. Does nothing if the option is missing or not a range.
+ */
+- (void)_setAreaOption:(const char *)optionName toMax:(BOOL)toMax
+{
+  const SANE_Option_Descriptor *odr;
+  SANE_Int index;
+  SANE_Word value;
+  SANE_Status status;
+
+  index = [self _optionIndex:optionName descriptor:&odr];
+  if (index < 0 || !SANE_OPTION_IS_ACTIVE(odr->cap)
+      || !SANE_OPTION_IS_SETTABLE(odr->cap)
+      || (odr->type != SANE_TYPE_INT && odr->type != SANE_TYPE_FIXED)
+      || odr->constraint_type != SANE_CONSTRAINT_RANGE)
+    return;
+  value = toMax ? odr->constraint.range->max : odr->constraint.range->min;
+  status = sane_control_option(handle, index, SANE_ACTION_SET_VALUE, &value, NULL);
+  if (status != SANE_STATUS_GOOD)
+    NSLog(@"Error setting %s: %s", optionName, sane_strstatus(status));
+}
+
+/*
+ * Makes the open device scan its whole bed. Some backends (plustek)
+ * default to a small area in the top left corner.
+ */
+- (void)_scanFullArea
+{
+  /* Top left first, so bottom right is never set above or left of it. */
+  [self _setAreaOption:SANE_NAME_SCAN_TL_X toMax:NO];
+  [self _setAreaOption:SANE_NAME_SCAN_TL_Y toMax:NO];
+  [self _setAreaOption:SANE_NAME_SCAN_BR_X toMax:YES];
+  [self _setAreaOption:SANE_NAME_SCAN_BR_Y toMax:YES];
+}
+
 /* Returns sample i of a scan line as an 8-bit value. */
 static unsigned char sample_at(const unsigned char *line, int i, int depth)
 {
@@ -475,6 +511,7 @@ static void convert_line(const unsigned char *line, unsigned char *row,
   /* Mode first: changing it can reset other options. */
   [self _applyMode];
   [self _applyResolution];
+  [self _scanFullArea];
   dpi = [self _deviceResolution];
 
   do {
