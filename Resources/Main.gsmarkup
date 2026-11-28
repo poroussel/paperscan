@@ -4,36 +4,47 @@
   <objects>
     <window id="mainWindow" title="PaperScan" minWidth="400" minHeight="400" autosaveName="MainWindow">
       <vbox>
-	<hbox>
-	  <label textAlignment="right">Source :</label>
-	  <popUpButton target="#NSOwner" action="setScanner:" id="scanner" nextKeyView="#mode" halign="expand">
-	    <popUpButtonItem tag="-1" title="None" />
-	  </popUpButton>
+	<!-- A grid, so that the colons of each label column line up. -->
+	<grid>
+	  <gridRow>
+	    <label halign="right">Source :</label>
+	    <hbox columnSpan="3" halign="expand">
+	      <popUpButton target="#NSOwner" action="setScanner:" id="scanner" nextKeyView="#mode" halign="expand">
+		<popUpButtonItem tag="-1" title="None" />
+	      </popUpButton>
 
-	  <button title=" Scan page " enabled="no" id="scanbutton" action="scanPage:" target="#NSOwner" />
-	</hbox>
+	      <button title=" Scan page " enabled="no" id="scanbutton" action="scanPage:" target="#NSOwner" />
+	    </hbox>
+	    <gridEmptyCell />
+	    <gridEmptyCell />
+	  </gridRow>
 
-	<hbox>
-	  <label textAlignment="right">Mode :</label>
-	  <popUpButton target="#NSOwner" action="setMode:" id="mode" nextKeyView="#resolution" halign="expand">
-	    <popUpButtonItem tag="-1" title="None" />
-	  </popUpButton>
+	  <gridRow>
+	    <label halign="right">Mode :</label>
+	    <popUpButton target="#NSOwner" action="setMode:" id="mode" nextKeyView="#resolution" halign="expand">
+	      <popUpButtonItem tag="-1" title="None" />
+	    </popUpButton>
 
-	  <label textAlignment="right">Resolution :</label>
-	  <popUpButton target="#NSOwner" action="setResolution:" id="resolution" nextKeyView="#brightness" halign="expand">
-	    <popUpButtonItem tag="-1" title="None" />
-	  </popUpButton>
-	</hbox>
+	    <label halign="right">Resolution :</label>
+	    <popUpButton target="#NSOwner" action="setResolution:" id="resolution" nextKeyView="#brightness" halign="expand">
+	      <popUpButtonItem tag="-1" title="None" />
+	    </popUpButton>
+	  </gridRow>
 
-	<hbox>
-	  <label textAlignment="right">Brightness :</label>
-	  <slider target="#NSOwner" action="setBrightness:" id="brightness" nextKeyView="#contrast" continuous="yes" enabled="no" width="50" halign="expand" />
-	  <label id="brightnessValue" width="36" textAlignment="right" />
+	  <gridRow>
+	    <label halign="right">Brightness :</label>
+	    <hbox halign="expand">
+	      <slider target="#NSOwner" action="setBrightness:" id="brightness" nextKeyView="#contrast" continuous="yes" enabled="no" width="50" halign="expand" />
+	      <label id="brightnessValue" width="36" textAlignment="right" />
+	    </hbox>
 
-	  <label textAlignment="right">Contrast :</label>
-	  <slider target="#NSOwner" action="setContrast:" id="contrast" nextKeyView="#scanbutton" continuous="yes" enabled="no" width="50" halign="expand" />
-	  <label id="contrastValue" width="36" textAlignment="right" />
-	</hbox>
+	    <label halign="right">Contrast :</label>
+	    <hbox halign="expand">
+	      <slider target="#NSOwner" action="setContrast:" id="contrast" nextKeyView="#scanbutton" continuous="yes" enabled="no" width="50" halign="expand" />
+	      <label id="contrastValue" width="36" textAlignment="right" />
+	    </hbox>
+	  </gridRow>
+	</grid>
 
 	<view instanceOf="NSProgressIndicator" id="progress" height="16" halign="expand" />
 
