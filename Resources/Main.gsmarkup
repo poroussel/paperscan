@@ -18,6 +18,8 @@
 	  <button title=" Scan page " enabled="no" id="scanbutton" action="scanPage:" target="#NSOwner" />
 	</hbox>
 
+	<view instanceOf="NSProgressIndicator" id="progress" height="16" halign="expand" />
+
 	<image id="image" halign="expand" valign="expand" frameStyle="photo" hasFrame="yes" />
       </vbox>
     </window>
@@ -29,5 +31,6 @@
     <outlet source="#NSOwner" target="#resolution" key="pubResolution" />
     <outlet source="#NSOwner" target="#scanbutton" key="btScan" />
     <outlet source="#NSOwner" target="#image" key="imageView" />
+    <outlet source="#NSOwner" target="#progress" key="progress" />
   </connectors>
 </gsmarkup>

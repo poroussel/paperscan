@@ -259,6 +259,15 @@ static unsigned char sample_at(const unsigned char *line, int i, int depth)
   }
 }
 
+- (void)_notifyProgress:(NSNumber *)progress
+{
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName:PSScanProgress
+		  object:self
+		userInfo:[NSDictionary dictionaryWithObject:progress
+						     forKey:@"progress"]];
+}
+
 /* Reads one frame until EOF. Returns nil and sets *error on failure. */
 - (NSData *)_readFrame:(SANE_Parameters *)params error:(NSString **)error
 {
@@ -266,6 +275,7 @@ static unsigned char sample_at(const unsigned char *line, int i, int depth)
   SANE_Int len;
   SANE_Byte buffer[32768];
   NSMutableData *data;
+  double frameSize, pass = 0, passes = 1, done, reported = -1;
 
   if (cancelRequested)
     return nil;
@@ -291,6 +301,17 @@ static unsigned char sample_at(const unsigned char *line, int i, int depth)
   else
     data = [NSMutableData data];
 
+  /* Three-pass scanners send red, green then blue frames. */
+  if (params->format >= SANE_FRAME_RED && params->format <= SANE_FRAME_BLUE) {
+    pass = params->format - SANE_FRAME_RED;
+    passes = 3;
+  }
+  frameSize = (double)params->bytes_per_line * params->lines;
+  if (params->lines <= 0)
+    [self performSelectorOnMainThread:@selector(_notifyProgress:)
+			   withObject:[NSNumber numberWithDouble:-1]
+			waitUntilDone:NO];
+
   while ((status = sane_read(handle, buffer, sizeof(buffer), &len)) == SANE_STATUS_GOOD) {
     if (cancelRequested)
       break;
@@ -298,6 +319,16 @@ static unsigned char sample_at(const unsigned char *line, int i, int depth)
     NSDebugLLog(@"PaperScan", @"Read %d bytes, total %lu of %d",
 		len, (unsigned long)[data length],
 		params->lines > 0 ? params->bytes_per_line * params->lines : -1);
+    /* Report at most once per percent. */
+    if (params->lines > 0) {
+      done = (pass + [data length] / frameSize) / passes;
+      if (done - reported >= 0.01) {
+	reported = done;
+	[self performSelectorOnMainThread:@selector(_notifyProgress:)
+			       withObject:[NSNumber numberWithDouble:done]
+			    waitUntilDone:NO];
+      }
+    }
   }
 
   /* Some backends end a cancelled read with EOF, so check the flag. */
@@ -478,6 +509,7 @@ static unsigned char sample_at(const unsigned char *line, int i, int depth)
 
 NSString * const PSDeviceListUpdated = @"PSDeviceListUpdated";
 NSString * const PSScanFinished = @"PSScanFinished";
+NSString * const PSScanProgress = @"PSScanProgress";
 
 static NSLock *devarrayLock;
 static NSMutableArray *devarray;

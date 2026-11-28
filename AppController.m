@@ -131,6 +131,14 @@ static NSData *png_with_dpi(NSData *png, int dpi)
 					   selector:@selector(scanFinished:)
 					       name:PSScanFinished
 					     object:nil];
+  [[NSNotificationCenter defaultCenter] addObserver:self
+					   selector:@selector(scanProgress:)
+					       name:PSScanProgress
+					     object:nil];
+  [progress setIndeterminate:NO];
+  [progress setMinValue:0];
+  [progress setMaxValue:1];
+  [progress setDoubleValue:0];
   [imageView setImageScaling:NSScaleProportionally];
   [sctrl buildDeviceList];
 }
@@ -217,6 +225,8 @@ static NSData *png_with_dpi(NSData *png, int dpi)
   [pubScanner setEnabled:NO];
   [pubResolution setEnabled:NO];
   [btScan setTitle:@" Cancel "];
+  [progress setIndeterminate:NO];
+  [progress setDoubleValue:0];
   ASSIGN(scanningScanner, scanner);
   [scanner startScan];
 }
@@ -240,9 +250,24 @@ static NSData *png_with_dpi(NSData *png, int dpi)
   }
   DESTROY(scanningScanner);
   [btScan setTitle:@" Scan page "];
+  [progress stopAnimation:self];
+  [progress setIndeterminate:NO];
+  [progress setDoubleValue:0];
   [pubScanner setEnabled:YES];
   [pubResolution setEnabled:([[[self selectedScanner] resolutions] count] > 0)];
   [btScan setEnabled:YES];
+}
+
+- (void)scanProgress:(NSNotification *)not
+{
+  double value = [[[not userInfo] objectForKey:@"progress"] doubleValue];
+
+  if (value < 0) {
+    [progress setIndeterminate:YES];
+    [progress startAnimation:self];
+  } else {
+    [progress setDoubleValue:value];
+  }
 }
 
 - (void)saveImage:(id)sender

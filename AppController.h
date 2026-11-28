@@ -19,6 +19,7 @@
   IBOutlet NSPopUpButton *pubResolution;
   IBOutlet NSImageView *imageView;
   IBOutlet NSButton *btScan;
+  IBOutlet NSProgressIndicator *progress;
 
   ScannerController *sctrl;
   NSBitmapImageRep *scannedImage;

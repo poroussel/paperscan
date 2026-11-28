@@ -45,6 +45,9 @@ extern NSString * const PSDeviceListUpdated;
    an "image" (NSBitmapImageRep), an "error" (NSString) or "cancelled"
    in userInfo. */
 extern NSString * const PSScanFinished;
+/* Posted on the main thread during a scan with a "progress" NSNumber
+   in userInfo: 0 to 1, or -1 when the scan length is unknown. */
+extern NSString * const PSScanProgress;
 
 @interface ScannerController : NSObject
 {
