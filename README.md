@@ -6,10 +6,11 @@ PaperScan is a small GNUstep scanner front-end built on SANE.
 
 - Lists the scanners SANE finds and lets you pick one
 - Scans the whole scanner bed in the chosen mode (gray, color, ...) and resolution
+- Adjusts brightness and contrast, when the scanner supports them
 - Shows the page while it is being scanned, with a progress bar, and can cancel the scan
 - Rotates the scanned image 90° clockwise
 - Saves the image as PNG, TIFF or JPEG, keeping its resolution
-- Remembers the last mode and resolution used with each scanner model
+- Remembers the last mode, resolution, brightness and contrast used with each scanner model
 - Remembers the window's size and position
 - Available in English, French, Spanish, Italian, German, Dutch and Portuguese
 

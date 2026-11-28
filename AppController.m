@@ -66,6 +66,7 @@
     [btScan setEnabled:NO];
     [self updateResolutions:nil];
     [self updateModes:nil];
+    [self updateAdjustments:nil];
     return;
   }
   for (i = 0; i < [devices count]; i++)
@@ -181,6 +182,44 @@
     [self setMode:pubMode];
 }
 
+- (NSSlider *)_sliderForAdjustment:(PSAdjustment)a
+{
+  return a == PSBrightness ? brightnessSlider : contrastSlider;
+}
+
+- (NSTextField *)_labelForAdjustment:(PSAdjustment)a
+{
+  return a == PSBrightness ? brightnessValue : contrastValue;
+}
+
+- (void)_showValueOfAdjustment:(PSAdjustment)a scanner:(Scanner *)scanner
+{
+  [[self _labelForAdjustment:a] setStringValue:
+    [NSString stringWithFormat:@"%g", [scanner valueOfAdjustment:a]]];
+}
+
+/* Shows the scanner's adjustments, enabled only where the device
+   handles them in the chosen mode. */
+- (void)updateAdjustments:(Scanner *)scanner
+{
+  NSSlider *slider;
+  int a;
+
+  for (a = 0; a < PSAdjustmentCount; a++) {
+    slider = [self _sliderForAdjustment:a];
+    if (![scanner hasAdjustment:a]) {
+      [slider setEnabled:NO];
+      [[self _labelForAdjustment:a] setStringValue:@""];
+      continue;
+    }
+    [slider setMinValue:[scanner minimumOfAdjustment:a]];
+    [slider setMaxValue:[scanner maximumOfAdjustment:a]];
+    [slider setDoubleValue:[scanner valueOfAdjustment:a]];
+    [slider setEnabled:YES];
+    [self _showValueOfAdjustment:a scanner:scanner];
+  }
+}
+
 - (void)setScanner:(id)sender
 {
   Scanner *scanner = [self selectedScanner];
@@ -189,6 +228,7 @@
   [scanner readOptions];
   [self updateModes:scanner];
   [self updateResolutions:scanner];
+  [self updateAdjustments:scanner];
 }
 
 - (void)setMode:(id)sender
@@ -196,9 +236,29 @@
   Scanner *scanner = [self selectedScanner];
 
   [scanner setMode:[pubMode titleOfSelectedItem]];
-  /* Which resolutions the device offers can depend on the mode. */
+  /* Which resolutions and adjustments the device offers can depend on
+     the mode. */
   [scanner readOptions];
   [self updateResolutions:scanner];
+  [self updateAdjustments:scanner];
+}
+
+- (void)_adjust:(PSAdjustment)a from:(id)sender
+{
+  Scanner *scanner = [self selectedScanner];
+
+  [scanner setValue:[sender doubleValue] ofAdjustment:a];
+  [self _showValueOfAdjustment:a scanner:scanner];
+}
+
+- (void)setBrightness:(id)sender
+{
+  [self _adjust:PSBrightness from:sender];
+}
+
+- (void)setContrast:(id)sender
+{
+  [self _adjust:PSContrast from:sender];
 }
 
 - (void)setResolution:(id)sender
@@ -222,6 +282,8 @@
   [pubScanner setEnabled:NO];
   [pubResolution setEnabled:NO];
   [pubMode setEnabled:NO];
+  [brightnessSlider setEnabled:NO];
+  [contrastSlider setEnabled:NO];
   [btScan setTitle:[NSString stringWithFormat:@" %@ ",
 					    NSLocalizedString(@"Cancel", nil)]];
   [progress setIndeterminate:NO];
@@ -266,6 +328,7 @@
   [pubScanner setEnabled:YES];
   [pubResolution setEnabled:([[[self selectedScanner] resolutions] count] > 0)];
   [pubMode setEnabled:([[[self selectedScanner] modes] count] > 0)];
+  [self updateAdjustments:[self selectedScanner]];
   [btScan setEnabled:YES];
 }
 

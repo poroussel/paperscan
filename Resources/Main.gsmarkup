@@ -20,9 +20,19 @@
 	  </popUpButton>
 
 	  <label textAlignment="right">Resolution :</label>
-	  <popUpButton target="#NSOwner" action="setResolution:" id="resolution" nextKeyView="#scanbutton" halign="expand">
+	  <popUpButton target="#NSOwner" action="setResolution:" id="resolution" nextKeyView="#brightness" halign="expand">
 	    <popUpButtonItem tag="-1" title="None" />
 	  </popUpButton>
+	</hbox>
+
+	<hbox>
+	  <label textAlignment="right">Brightness :</label>
+	  <slider target="#NSOwner" action="setBrightness:" id="brightness" nextKeyView="#contrast" continuous="yes" enabled="no" width="50" halign="expand" />
+	  <label id="brightnessValue" width="36" textAlignment="right" />
+
+	  <label textAlignment="right">Contrast :</label>
+	  <slider target="#NSOwner" action="setContrast:" id="contrast" nextKeyView="#scanbutton" continuous="yes" enabled="no" width="50" halign="expand" />
+	  <label id="contrastValue" width="36" textAlignment="right" />
 	</hbox>
 
 	<view instanceOf="NSProgressIndicator" id="progress" height="16" halign="expand" />
@@ -40,5 +50,9 @@
     <outlet source="#NSOwner" target="#scanbutton" key="btScan" />
     <outlet source="#NSOwner" target="#image" key="imageView" />
     <outlet source="#NSOwner" target="#progress" key="progress" />
+    <outlet source="#NSOwner" target="#brightness" key="brightnessSlider" />
+    <outlet source="#NSOwner" target="#brightnessValue" key="brightnessValue" />
+    <outlet source="#NSOwner" target="#contrast" key="contrastSlider" />
+    <outlet source="#NSOwner" target="#contrastValue" key="contrastValue" />
   </connectors>
 </gsmarkup>

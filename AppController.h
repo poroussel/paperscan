@@ -21,6 +21,10 @@
   IBOutlet NSImageView *imageView;
   IBOutlet NSButton *btScan;
   IBOutlet NSProgressIndicator *progress;
+  IBOutlet NSSlider *brightnessSlider;
+  IBOutlet NSTextField *brightnessValue;
+  IBOutlet NSSlider *contrastSlider;
+  IBOutlet NSTextField *contrastValue;
 
   ScannerController *sctrl;
   ScannedPage *scannedPage;   /* the last finished scan */
@@ -37,9 +41,12 @@
 - (void)setScanner:(id)sender;
 - (void)setResolution:(id)sender;
 - (void)setMode:(id)sender;
+- (void)setBrightness:(id)sender;
+- (void)setContrast:(id)sender;
 - (Scanner *)selectedScanner;
 - (void)updateResolutions:(Scanner *)scanner;
 - (void)updateModes:(Scanner *)scanner;
+- (void)updateAdjustments:(Scanner *)scanner;
 
 @end
 

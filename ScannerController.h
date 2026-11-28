@@ -14,6 +14,13 @@
 #include <sane/saneopts.h>
 #import "ScannedPage.h"
 
+/* Image adjustments a scanner may offer. */
+typedef enum {
+  PSBrightness,
+  PSContrast,
+  PSAdjustmentCount
+} PSAdjustment;
+
 @interface Scanner : NSObject
 {
   NSString *name;
@@ -26,6 +33,12 @@
   int resolution;         /* dpi to scan at, 0 for the device default */
   NSArray *modes;         /* NSStrings, nil if not settable */
   NSString *mode;         /* mode to scan in, nil for the device default */
+  struct {
+    BOOL available;       /* active and settable in the chosen mode */
+    BOOL chosen;          /* value set, kept while unavailable */
+    double min, max, quant;
+    double value;         /* in the option's unit, usually percent */
+  } adjust[PSAdjustmentCount];
   NSLock *deviceLock;     /* guards closing against cancelScan */
   volatile BOOL cancelRequested;
 
@@ -38,8 +51,8 @@
 - (BOOL)openDevice;
 - (void)closeDevice;
 - (BOOL)isOpen;
-/* Reads the device's modes, and its resolutions for the chosen mode.
-   Each setting keeps the value chosen if the device still offers
+/* Reads the device's modes, resolutions and adjustments for the chosen
+   mode. Each setting keeps the value chosen if the device still offers
    it, else takes the one last used with this scanner model, else the
    device's own. Call it again after changing the mode. */
 - (void)readOptions;
@@ -49,6 +62,13 @@
 - (NSArray *)modes;
 - (NSString *)mode;
 - (void)setMode:(NSString *)aMode;
+/* Whether the device handles adjustment a in the chosen mode. */
+- (BOOL)hasAdjustment:(PSAdjustment)a;
+- (double)minimumOfAdjustment:(PSAdjustment)a;
+- (double)maximumOfAdjustment:(PSAdjustment)a;
+- (double)valueOfAdjustment:(PSAdjustment)a;
+/* Sets adjustment a, rounded to the steps the device allows. */
+- (void)setValue:(double)v ofAdjustment:(PSAdjustment)a;
 /* Saves the mode and resolution as this scanner model's preferences,
    then scans in the background. */
 - (void)startScan;

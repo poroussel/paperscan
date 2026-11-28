@@ -229,11 +229,80 @@ static NSArray *resolutions_in_range(const SANE_Range *range, SANE_Value_Type ty
   return current;
 }
 
+/* SANE option names and preference keys of the adjustments. */
+static const char *adjustment_options[PSAdjustmentCount] = {
+  SANE_NAME_BRIGHTNESS, SANE_NAME_CONTRAST
+};
+static NSString * const adjustment_keys[PSAdjustmentCount] = {
+  @"Brightness", @"Contrast"
+};
+
+static double word_to_double(SANE_Word w, SANE_Value_Type type)
+{
+  return type == SANE_TYPE_FIXED ? SANE_UNFIX(w) : w;
+}
+
+/* Returns v clamped to the adjustment's range and rounded to its steps. */
+static double adjustment_round(double v, double min, double max, double quant)
+{
+  if (quant > 0)
+    v = min + floor((v - min) / quant + 0.5) * quant;
+  return v < min ? min : v > max ? max : v;
+}
+
+/*
+ * Reads adjustment a from the open device: it is available when the
+ * option is active and settable in the current mode, with a range. Its
+ * value stays the one chosen if still in range (even if it was unavailable
+ * meanwhile), else becomes pref if valid, else the device's current value.
+ */
+- (void)_readAdjustment:(PSAdjustment)a preference:(id)pref
+{
+  const SANE_Option_Descriptor *odr;
+  SANE_Int index;
+  SANE_Word w;
+  double v;
+
+  adjust[a].available = NO;
+  index = [self _optionIndex:adjustment_options[a] descriptor:&odr];
+  if (index < 0 || !SANE_OPTION_IS_ACTIVE(odr->cap)
+      || !SANE_OPTION_IS_SETTABLE(odr->cap)
+      || (odr->type != SANE_TYPE_INT && odr->type != SANE_TYPE_FIXED)
+      || odr->size != sizeof(SANE_Word)
+      || odr->constraint_type != SANE_CONSTRAINT_RANGE
+      || sane_control_option(handle, index, SANE_ACTION_GET_VALUE, &w, NULL)
+	 != SANE_STATUS_GOOD) {
+    NSDebugLLog(@"PaperScan", @"%@: no settable %s option", model,
+		adjustment_options[a]);
+    return;
+  }
+  adjust[a].available = YES;
+  adjust[a].min = word_to_double(odr->constraint.range->min, odr->type);
+  adjust[a].max = word_to_double(odr->constraint.range->max, odr->type);
+  adjust[a].quant = word_to_double(odr->constraint.range->quant, odr->type);
+  v = adjust[a].value;
+  if (!adjust[a].chosen || v < adjust[a].min || v > adjust[a].max) {
+    /* Numbers may come back as strings from the defaults database. */
+    if ([pref respondsToSelector:@selector(doubleValue)]
+	&& [pref doubleValue] >= adjust[a].min
+	&& [pref doubleValue] <= adjust[a].max)
+      v = [pref doubleValue];
+    else
+      v = word_to_double(w, odr->type);
+  }
+  adjust[a].value = adjustment_round(v, adjust[a].min, adjust[a].max,
+				     adjust[a].quant);
+  adjust[a].chosen = YES;
+  NSDebugLLog(@"PaperScan", @"%@: %s %g..%g step %g, value %g", model,
+	      adjustment_options[a], adjust[a].min, adjust[a].max,
+	      adjust[a].quant, adjust[a].value);
+}
+
 /*
  * Preferences are kept per scanner model in the "Scanners" default, a
- * dictionary of { Mode = ...; Resolution = ...; } keyed by vendor and
- * model. The device name is not used: for USB scanners it changes with
- * the port they are plugged into.
+ * dictionary of { Mode = ...; Resolution = ...; Brightness = ...;
+ * Contrast = ...; } keyed by vendor and model. The device name is not
+ * used: for USB scanners it changes with the port they are plugged into.
  */
 static NSString * const PSScannersDefault = @"Scanners";
 
@@ -252,11 +321,12 @@ static NSString * const PSScannersDefault = @"Scanners";
   return [prefs isKindOfClass:[NSDictionary class]] ? prefs : nil;
 }
 
-/* Saves the mode and resolution used, as the ones to select next time. */
+/* Saves the settings used, as the ones to select next time. */
 - (void)_savePreferences
 {
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
   NSMutableDictionary *all, *prefs = [NSMutableDictionary dictionary];
+  int a;
 
   all = AUTORELEASE([[defaults dictionaryForKey:PSScannersDefault] mutableCopy]);
   if (!all)
@@ -265,6 +335,10 @@ static NSString * const PSScannersDefault = @"Scanners";
     [prefs setObject:mode forKey:@"Mode"];
   if (resolution > 0)
     [prefs setObject:[NSNumber numberWithInt:resolution] forKey:@"Resolution"];
+  for (a = 0; a < PSAdjustmentCount; a++)
+    if (adjust[a].available)
+      [prefs setObject:[NSNumber numberWithDouble:adjust[a].value]
+		forKey:adjustment_keys[a]];
   [all setObject:prefs forKey:[self _preferencesKey]];
   [defaults setObject:all forKey:PSScannersDefault];
   [defaults synchronize];
@@ -275,13 +349,15 @@ static NSString * const PSScannersDefault = @"Scanners";
   NSDictionary *prefs = [self _preferences];
   NSString *current;
   id pref;
-  int dpi;
+  int dpi, a;
 
   DESTROY(modes);
   DESTROY(resolutions);
   if (![self openDevice]) {
     DESTROY(mode);
     resolution = 0;
+    for (a = 0; a < PSAdjustmentCount; a++)
+      adjust[a].available = NO;
     return;
   }
   /* Each setting keeps the value chosen if the device still offers it,
@@ -306,6 +382,8 @@ static NSString * const PSScannersDefault = @"Scanners";
     else
       resolution = dpi;
   }
+  for (a = 0; a < PSAdjustmentCount; a++)
+    [self _readAdjustment:a preference:[prefs objectForKey:adjustment_keys[a]]];
   [self closeDevice];
 }
 
@@ -361,6 +439,57 @@ static NSString * const PSScannersDefault = @"Scanners";
 - (void)setResolution:(int)dpi
 {
   resolution = dpi;
+}
+
+- (BOOL)hasAdjustment:(PSAdjustment)a
+{
+  return adjust[a].available;
+}
+
+- (double)minimumOfAdjustment:(PSAdjustment)a
+{
+  return adjust[a].min;
+}
+
+- (double)maximumOfAdjustment:(PSAdjustment)a
+{
+  return adjust[a].max;
+}
+
+- (double)valueOfAdjustment:(PSAdjustment)a
+{
+  return adjust[a].value;
+}
+
+- (void)setValue:(double)v ofAdjustment:(PSAdjustment)a
+{
+  if (adjust[a].available)
+    adjust[a].value = adjustment_round(v, adjust[a].min, adjust[a].max,
+				       adjust[a].quant);
+}
+
+/* Sends the chosen adjustments to the open device. */
+- (void)_applyAdjustments
+{
+  const SANE_Option_Descriptor *odr;
+  SANE_Int index;
+  SANE_Word w;
+  SANE_Status status;
+  int a;
+
+  for (a = 0; a < PSAdjustmentCount; a++) {
+    if (!adjust[a].available)
+      continue;
+    index = [self _optionIndex:adjustment_options[a] descriptor:&odr];
+    if (index < 0 || !SANE_OPTION_IS_ACTIVE(odr->cap))
+      continue;
+    w = odr->type == SANE_TYPE_FIXED ? SANE_FIX(adjust[a].value)
+				     : (SANE_Word)floor(adjust[a].value + 0.5);
+    status = sane_control_option(handle, index, SANE_ACTION_SET_VALUE, &w, NULL);
+    if (status != SANE_STATUS_GOOD)
+      NSLog(@"Error setting %s to %g: %s", adjustment_options[a],
+	    adjust[a].value, sane_strstatus(status));
+  }
 }
 
 /* Returns the open device's current resolution in dpi, or 0 if unknown. */
@@ -616,6 +745,7 @@ static void convert_line(const unsigned char *line, unsigned char *row,
   /* Mode first: changing it can reset other options. */
   [self _applyMode];
   [self _applyResolution];
+  [self _applyAdjustments];
   [self _scanFullArea];
   dpi = [self _deviceResolution];
 
