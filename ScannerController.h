@@ -51,7 +51,7 @@
 
 extern NSString * const PSDeviceListUpdated;
 /* Posted on the main thread with the Scanner as object and either
-   an "image" (NSBitmapImageRep), an "error" (NSString) or "cancelled"
+   a finished "page" (ScannedPage), an "error" (NSString) or "cancelled"
    in userInfo. */
 extern NSString * const PSScanFinished;
 /* Posted on the main thread during a scan with a "progress" NSNumber

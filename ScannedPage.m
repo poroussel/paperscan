@@ -9,7 +9,97 @@
 
 #import "ScannedPage.h"
 
+/* CRC-32 as used by PNG chunks. */
+static unsigned long png_crc(const unsigned char *buf, size_t len)
+{
+  unsigned long crc = 0xffffffffUL;
+  size_t i;
+  int k;
+
+  for (i = 0; i < len; i++) {
+    crc ^= buf[i];
+    for (k = 0; k < 8; k++)
+      crc = (crc >> 1) ^ (0xedb88320UL & -(crc & 1));
+  }
+  return crc ^ 0xffffffffUL;
+}
+
+static void put_be32(unsigned char *p, unsigned long v)
+{
+  p[0] = (v >> 24) & 0xff;
+  p[1] = (v >> 16) & 0xff;
+  p[2] = (v >> 8) & 0xff;
+  p[3] = v & 0xff;
+}
+
+/*
+ * Returns the PNG with a pHYs chunk recording dpi inserted after IHDR,
+ * since GNUstep does not write one.
+ */
+static NSData *png_with_dpi(NSData *png, int dpi)
+{
+  /* 8-byte signature + IHDR chunk (4 length + 4 type + 13 data + 4 CRC) */
+  const NSUInteger ihdrEnd = 8 + 25;
+  unsigned char chunk[21];
+  unsigned long ppm;
+  NSMutableData *out;
+
+  if (dpi <= 0 || [png length] < ihdrEnd)
+    return png;
+  ppm = (unsigned long)(dpi / 0.0254 + 0.5);   /* pixels per meter */
+  put_be32(chunk, 9);
+  memcpy(chunk + 4, "pHYs", 4);
+  put_be32(chunk + 8, ppm);
+  put_be32(chunk + 12, ppm);
+  chunk[16] = 1;                               /* unit: meter */
+  put_be32(chunk + 17, png_crc(chunk + 4, 13));
+
+  out = [NSMutableData dataWithBytes:[png bytes] length:ihdrEnd];
+  [out appendBytes:chunk length:sizeof(chunk)];
+  [out appendBytes:(const unsigned char *)[png bytes] + ihdrEnd
+	    length:[png length] - ihdrEnd];
+  return out;
+}
+
+/*
+ * Returns a copy of rep, an 8-bit meshed bitmap, turned 90 degrees
+ * clockwise, keeping its resolution, or nil for other bitmaps.
+ */
+static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
+{
+  NSInteger w = [rep pixelsWide], h = [rep pixelsHigh];
+  NSInteger bpp = [rep bitsPerPixel] / 8;
+  NSInteger srcRow = [rep bytesPerRow];
+  const unsigned char *src = [rep bitmapData];
+  unsigned char *dst;
+  NSBitmapImageRep *out;
+  NSInteger x, y;
+
+  if ([rep bitsPerSample] != 8 || [rep isPlanar] || bpp <= 0)
+    return nil;
+  out = [[NSBitmapImageRep alloc]
+	  initWithBitmapDataPlanes:NULL
+			pixelsWide:h
+			pixelsHigh:w
+		     bitsPerSample:8
+		   samplesPerPixel:[rep samplesPerPixel]
+			  hasAlpha:[rep hasAlpha]
+			  isPlanar:NO
+		    colorSpaceName:[rep colorSpaceName]
+		       bytesPerRow:h * bpp
+		      bitsPerPixel:bpp * 8];
+  dst = [out bitmapData];
+  /* Source pixel (x, y) lands at column h - 1 - y of row x. */
+  for (y = 0; y < h; y++)
+    for (x = 0; x < w; x++)
+      memcpy(dst + x * h * bpp + (h - 1 - y) * bpp,
+	     src + y * srcRow + x * bpp, bpp);
+  [out setSize:NSMakeSize([rep size].height, [rep size].width)];
+  return AUTORELEASE(out);
+}
+
 @interface ScannedPage (Private)
+- (NSBitmapImageRep *)_assembledImage:(NSString **)error;
 - (void)_grow:(int)n;
 - (void)_makePreview:(int)h;
 @end
@@ -39,6 +129,7 @@
 {
   RELEASE(preview);
   RELEASE(buffer);
+  RELEASE(image);
   [super dealloc];
 }
 
@@ -105,6 +196,8 @@
   unsigned char *out;
   NSUInteger i, n;
 
+  if (image)
+    return;
   /* With a known height the preview is sized for it: ignore extra rows. */
   if (height > 0 && first + count > height)
     count = height - first;
@@ -133,7 +226,8 @@
   return preview;
 }
 
-- (NSBitmapImageRep *)image:(NSString **)error
+/* Returns an owned copy of the rows received, or nil and sets *error. */
+- (NSBitmapImageRep *)_assembledImage:(NSString **)error
 {
   NSBitmapImageRep *rep;
   int h = rows[0];
@@ -152,6 +246,49 @@
   rep = [self _bitmapWithPlanes:NULL height:h];
   memcpy([rep bitmapData], [buffer bytes], (NSUInteger)h * width * channels);
   return rep;
+}
+
+- (BOOL)finish:(NSString **)error
+{
+  if (image)
+    return YES;
+  ASSIGN(image, [self _assembledImage:error]);
+  if (!image)
+    return NO;
+  /* The rows are no longer needed, nor the preview sharing them. */
+  DESTROY(preview);
+  DESTROY(buffer);
+  return YES;
+}
+
+- (NSBitmapImageRep *)image
+{
+  return image;
+}
+
+- (void)rotate
+{
+  NSBitmapImageRep *rep = image ? rotated_clockwise(image) : nil;
+
+  if (rep)
+    ASSIGN(image, rep);
+}
+
+- (NSData *)dataForFileType:(NSString *)extension
+{
+  NSString *ext = [extension lowercaseString];
+
+  if (!image)
+    return nil;
+  if ([ext isEqualToString:@"jpg"] || [ext isEqualToString:@"jpeg"])
+    return [image representationUsingType:NSJPEGFileType
+			       properties:[NSDictionary dictionary]];
+  if ([ext isEqualToString:@"tif"] || [ext isEqualToString:@"tiff"])
+    return [image TIFFRepresentationUsingCompression:NSTIFFCompressionLZW
+					      factor:0];
+  return png_with_dpi([image representationUsingType:NSPNGFileType
+					  properties:[NSDictionary dictionary]],
+		      (int)([image pixelsWide] * 72.0 / [image size].width + 0.5));
 }
 
 @end

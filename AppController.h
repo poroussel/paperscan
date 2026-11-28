@@ -23,7 +23,7 @@
   IBOutlet NSProgressIndicator *progress;
 
   ScannerController *sctrl;
-  NSBitmapImageRep *scannedImage;
+  ScannedPage *scannedPage;   /* the last finished scan */
   Scanner *scanningScanner;   /* non-nil while a scan runs */
   NSImage *previousImage;     /* shown again if the scan fails */
   NSImage *previewImage;      /* the scan being filled in */

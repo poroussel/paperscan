@@ -14,8 +14,9 @@
 #import <AppKit/AppKit.h>
 
 /*
- * An 8-bit gray or RGB image filled in row by row during a scan. Not
- * thread-safe: use it from one thread only.
+ * An 8-bit gray or RGB image filled in row by row during a scan, then,
+ * once finished, the scanned image, which can be rotated and encoded for
+ * saving. Not thread-safe: use it from one thread only.
  */
 @interface ScannedPage : NSObject
 {
@@ -24,6 +25,7 @@
   int rows[3];            /* rows received, per channel for three-pass */
   BOOL threePass;
   NSBitmapImageRep *preview;  /* shares buffer's bytes */
+  NSBitmapImageRep *image;    /* once finished */
 }
 
 /* height is -1 when unknown; the page then grows with the rows added. */
@@ -34,10 +36,22 @@
 /* The page as scanned so far, white where no row arrived yet, or nil
    before the first row of a page of unknown height. It shares the
    page's bytes: it is updated in place, but replaced when a page of
-   unknown height grows, and is only valid while the page exists. */
+   unknown height grows, and is nil once the page is finished. */
 - (NSBitmapImageRep *)preview;
-/* An owned copy of the rows received, or nil and sets *error. */
-- (NSBitmapImageRep *)image:(NSString **)error;
+/* Ends the scan: makes the image from the rows received and frees
+   them. Returns NO and sets *error if there are no usable rows. Rows
+   can no longer be added afterwards. */
+- (BOOL)finish:(NSString **)error;
+
+/* The methods below need a finished page. */
+/* The scanned image, nil until finished. */
+- (NSBitmapImageRep *)image;
+/* Turns the image 90 degrees clockwise. */
+- (void)rotate;
+/* The image encoded for a file with the given extension: JPEG for
+   jpg/jpeg, LZW-compressed TIFF for tif/tiff, otherwise PNG with its
+   resolution recorded. */
+- (NSData *)dataForFileType:(NSString *)extension;
 @end
 
 #endif

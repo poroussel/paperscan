@@ -662,16 +662,15 @@ static void convert_line(const unsigned char *line, unsigned char *row,
 
 - (void)_scanEnded:(NSDictionary *)info
 {
-  NSBitmapImageRep *rep;
   NSString *error = NSLocalizedString(@"The scanner returned no image data", nil);
 
   if ([info count] == 0) {
-    rep = [page image:&error];
-    info = rep ? [NSDictionary dictionaryWithObject:rep forKey:@"image"]
-	       : [NSDictionary dictionaryWithObject:error forKey:@"error"];
+    info = [page finish:&error]
+	   ? [NSDictionary dictionaryWithObject:page forKey:@"page"]
+	   : [NSDictionary dictionaryWithObject:error forKey:@"error"];
   }
-  /* Observers stop using the preview when the scan finishes, so the
-     page it shares is released afterwards. */
+  /* Observers stop using the preview when the scan finishes, and keep
+     the finished page if they want it. */
   [[NSNotificationCenter defaultCenter] postNotificationName:PSScanFinished
 						      object:self
 						    userInfo:info];

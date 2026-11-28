@@ -12,95 +12,6 @@
 #import <Renaissance/Renaissance.h>
 #import "AppController.h"
 
-/* CRC-32 as used by PNG chunks. */
-static unsigned long png_crc(const unsigned char *buf, size_t len)
-{
-  unsigned long crc = 0xffffffffUL;
-  size_t i;
-  int k;
-
-  for (i = 0; i < len; i++) {
-    crc ^= buf[i];
-    for (k = 0; k < 8; k++)
-      crc = (crc >> 1) ^ (0xedb88320UL & -(crc & 1));
-  }
-  return crc ^ 0xffffffffUL;
-}
-
-static void put_be32(unsigned char *p, unsigned long v)
-{
-  p[0] = (v >> 24) & 0xff;
-  p[1] = (v >> 16) & 0xff;
-  p[2] = (v >> 8) & 0xff;
-  p[3] = v & 0xff;
-}
-
-/*
- * Returns the PNG with a pHYs chunk recording dpi inserted after IHDR,
- * since GNUstep does not write one.
- */
-static NSData *png_with_dpi(NSData *png, int dpi)
-{
-  /* 8-byte signature + IHDR chunk (4 length + 4 type + 13 data + 4 CRC) */
-  const NSUInteger ihdrEnd = 8 + 25;
-  unsigned char chunk[21];
-  unsigned long ppm;
-  NSMutableData *out;
-
-  if (dpi <= 0 || [png length] < ihdrEnd)
-    return png;
-  ppm = (unsigned long)(dpi / 0.0254 + 0.5);   /* pixels per meter */
-  put_be32(chunk, 9);
-  memcpy(chunk + 4, "pHYs", 4);
-  put_be32(chunk + 8, ppm);
-  put_be32(chunk + 12, ppm);
-  chunk[16] = 1;                               /* unit: meter */
-  put_be32(chunk + 17, png_crc(chunk + 4, 13));
-
-  out = [NSMutableData dataWithBytes:[png bytes] length:ihdrEnd];
-  [out appendBytes:chunk length:sizeof(chunk)];
-  [out appendBytes:(const unsigned char *)[png bytes] + ihdrEnd
-	    length:[png length] - ihdrEnd];
-  return out;
-}
-
-/*
- * Returns a copy of rep, an 8-bit meshed bitmap, turned 90 degrees
- * clockwise, keeping its resolution.
- */
-static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
-{
-  NSInteger w = [rep pixelsWide], h = [rep pixelsHigh];
-  NSInteger bpp = [rep bitsPerPixel] / 8;
-  NSInteger srcRow = [rep bytesPerRow];
-  const unsigned char *src = [rep bitmapData];
-  unsigned char *dst;
-  NSBitmapImageRep *out;
-  NSInteger x, y;
-
-  if ([rep bitsPerSample] != 8 || [rep isPlanar] || bpp <= 0)
-    return nil;
-  out = [[NSBitmapImageRep alloc]
-	  initWithBitmapDataPlanes:NULL
-			pixelsWide:h
-			pixelsHigh:w
-		     bitsPerSample:8
-		   samplesPerPixel:[rep samplesPerPixel]
-			  hasAlpha:[rep hasAlpha]
-			  isPlanar:NO
-		    colorSpaceName:[rep colorSpaceName]
-		       bytesPerRow:h * bpp
-		      bitsPerPixel:bpp * 8];
-  dst = [out bitmapData];
-  /* Source pixel (x, y) lands at column h - 1 - y of row x. */
-  for (y = 0; y < h; y++)
-    for (x = 0; x < w; x++)
-      memcpy(dst + x * h * bpp + (h - 1 - y) * bpp,
-	     src + y * srcRow + x * bpp, bpp);
-  [out setSize:NSMakeSize([rep size].height, [rep size].width)];
-  return AUTORELEASE(out);
-}
-
 @implementation AppController
 
 + (void)initialize
@@ -133,7 +44,7 @@ static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
 {
   [[NSNotificationCenter defaultCenter] removeObserver:self];
   [sctrl release];
-  [scannedImage release];
+  [scannedPage release];
   [scanningScanner release];
   [previousImage release];
   [previewImage release];
@@ -315,19 +226,24 @@ static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
   [scanner startScan];
 }
 
+- (void)_showScannedPage
+{
+  NSBitmapImageRep *rep = [scannedPage image];
+  NSImage *img = [[NSImage alloc] initWithSize:[rep size]];
+
+  [img addRepresentation:rep];
+  [imageView setImage:img];
+  [img release];
+}
+
 - (void)scanFinished:(NSNotification *)not
 {
   NSDictionary *info = [not userInfo];
-  NSBitmapImageRep *rep = [info objectForKey:@"image"];
+  ScannedPage *page = [info objectForKey:@"page"];
 
-  if (rep) {
-    NSImage *img;
-
-    ASSIGN(scannedImage, rep);
-    img = [[NSImage alloc] initWithSize:[rep size]];
-    [img addRepresentation:rep];
-    [imageView setImage:img];
-    [img release];
+  if (page) {
+    ASSIGN(scannedPage, page);
+    [self _showScannedPage];
   } else {
     /* Cancelled or failed: show what was there before. */
     [imageView setImage:previousImage];
@@ -381,10 +297,10 @@ static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
 - (void)saveImage:(id)sender
 {
   NSSavePanel *panel = [NSSavePanel savePanel];
-  NSString *path, *ext;
+  NSString *path;
   NSData *data;
 
-  if (!scannedImage)
+  if (!scannedPage)
     return;
   [panel setTitle:NSLocalizedString(@"Save Image", nil)];
   [panel setAllowedFileTypes:
@@ -394,18 +310,7 @@ static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
     return;
 
   path = [panel filename];
-  ext = [[path pathExtension] lowercaseString];
-  if ([ext isEqualToString:@"jpg"] || [ext isEqualToString:@"jpeg"])
-    data = [scannedImage representationUsingType:NSJPEGFileType
-				      properties:[NSDictionary dictionary]];
-  else if ([ext isEqualToString:@"tif"] || [ext isEqualToString:@"tiff"])
-    data = [scannedImage TIFFRepresentationUsingCompression:NSTIFFCompressionLZW
-						     factor:0];
-  else
-    data = png_with_dpi([scannedImage representationUsingType:NSPNGFileType
-					   properties:[NSDictionary dictionary]],
-			(int)([scannedImage pixelsWide] * 72.0
-			      / [scannedImage size].width + 0.5));
+  data = [scannedPage dataForFileType:[path pathExtension]];
 
   if (!data || ![data writeToFile:path atomically:YES])
     NSRunAlertPanel(NSLocalizedString(@"Save failed", nil),
@@ -415,28 +320,19 @@ static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
 
 - (void)rotateImage:(id)sender
 {
-  NSBitmapImageRep *rep;
-  NSImage *img;
-
-  if (!scannedImage || scanningScanner)
+  if (!scannedPage || scanningScanner)
     return;
-  rep = rotated_clockwise(scannedImage);
-  if (!rep)
-    return;
-  ASSIGN(scannedImage, rep);
-  img = [[NSImage alloc] initWithSize:[rep size]];
-  [img addRepresentation:rep];
-  [imageView setImage:img];
-  [img release];
+  [scannedPage rotate];
+  [self _showScannedPage];
 }
 
 - (BOOL)validateMenuItem:(id<NSMenuItem>)item
 {
   if ([item action] == @selector(saveImage:))
-    return scannedImage != nil;
-  /* During a scan the view shows the scan, not scannedImage. */
+    return scannedPage != nil;
+  /* During a scan the view shows the scan, not scannedPage. */
   if ([item action] == @selector(rotateImage:))
-    return scannedImage != nil && scanningScanner == nil;
+    return scannedPage != nil && scanningScanner == nil;
   return YES;
 }
 
