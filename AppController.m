@@ -97,6 +97,7 @@ static NSData *png_with_dpi(NSData *png, int dpi)
   [[NSNotificationCenter defaultCenter] removeObserver:self];
   [sctrl release];
   [scannedImage release];
+  [scanningScanner release];
   [super dealloc];
 }
 
@@ -204,12 +205,19 @@ static NSData *png_with_dpi(NSData *png, int dpi)
 {
   Scanner *scanner = [self selectedScanner];
 
+  /* While scanning, the button cancels. */
+  if (scanningScanner) {
+    [btScan setEnabled:NO];
+    [scanningScanner cancelScan];
+    return;
+  }
   if (!scanner)
     return;
   /* The scanner's device stays open until the scan finishes. */
-  [btScan setEnabled:NO];
   [pubScanner setEnabled:NO];
   [pubResolution setEnabled:NO];
+  [btScan setTitle:@" Cancel "];
+  ASSIGN(scanningScanner, scanner);
   [scanner startScan];
 }
 
@@ -226,10 +234,12 @@ static NSData *png_with_dpi(NSData *png, int dpi)
     [img addRepresentation:rep];
     [imageView setImage:img];
     [img release];
-  } else {
+  } else if ([info objectForKey:@"error"]) {
     NSRunAlertPanel(@"Scan failed", @"%@", @"OK", nil, nil,
 		    [info objectForKey:@"error"]);
   }
+  DESTROY(scanningScanner);
+  [btScan setTitle:@" Scan page "];
   [pubScanner setEnabled:YES];
   [pubResolution setEnabled:([[[self selectedScanner] resolutions] count] > 0)];
   [btScan setEnabled:YES];

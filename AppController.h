@@ -22,6 +22,7 @@
 
   ScannerController *sctrl;
   NSBitmapImageRep *scannedImage;
+  Scanner *scanningScanner;   /* non-nil while a scan runs */
 }
 
 - (void)showPrefPanel:(id)sender;

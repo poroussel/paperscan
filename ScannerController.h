@@ -23,6 +23,8 @@
   SANE_Handle handle;
   NSArray *resolutions;   /* NSNumbers in dpi, nil if not settable */
   int resolution;         /* dpi to scan at, 0 for the device default */
+  NSLock *deviceLock;     /* guards closing against cancelScan */
+  volatile BOOL cancelRequested;
 }
 
 - (id)initWithSANEDevice:(SANE_Device *)device;
@@ -35,11 +37,13 @@
 - (int)resolution;
 - (void)setResolution:(int)dpi;
 - (void)startScan;
+- (void)cancelScan;
 @end
 
 extern NSString * const PSDeviceListUpdated;
 /* Posted on the main thread with the Scanner as object and either
-   an "image" (NSBitmapImageRep) or an "error" (NSString) in userInfo. */
+   an "image" (NSBitmapImageRep), an "error" (NSString) or "cancelled"
+   in userInfo. */
 extern NSString * const PSScanFinished;
 
 @interface ScannerController : NSObject

@@ -19,6 +19,7 @@
     model = [[NSString alloc] initWithCString:device->model];
     type = [[NSString alloc] initWithCString:device->type];
     open = NO;
+    deviceLock = [NSLock new];
   }
   return self;
 }
@@ -30,6 +31,7 @@
   RELEASE(model);
   RELEASE(type);
   RELEASE(resolutions);
+  RELEASE(deviceLock);
   [super dealloc];
 }
 
@@ -59,18 +61,22 @@
     NSLog(@"Error opening device : %s", sane_strstatus(status));
     open = NO;
   } else {
+    [deviceLock lock];
     open = YES;
+    [deviceLock unlock];
   }
   return open;
 }
 
 - (void)closeDevice
 {
+  [deviceLock lock];
   if (open == YES) {
     sane_cancel(handle);
     sane_close(handle);
     open = NO;
   }
+  [deviceLock unlock];
 }
 
 - (BOOL)isOpen
@@ -261,6 +267,8 @@ static unsigned char sample_at(const unsigned char *line, int i, int depth)
   SANE_Byte buffer[32768];
   NSMutableData *data;
 
+  if (cancelRequested)
+    return nil;
   status = sane_start(handle);
   if (status != SANE_STATUS_GOOD) {
     *error = [NSString stringWithFormat:@"Error starting scan: %s",
@@ -284,12 +292,17 @@ static unsigned char sample_at(const unsigned char *line, int i, int depth)
     data = [NSMutableData data];
 
   while ((status = sane_read(handle, buffer, sizeof(buffer), &len)) == SANE_STATUS_GOOD) {
+    if (cancelRequested)
+      break;
     [data appendBytes:buffer length:len];
     NSDebugLLog(@"PaperScan", @"Read %d bytes, total %lu of %d",
 		len, (unsigned long)[data length],
 		params->lines > 0 ? params->bytes_per_line * params->lines : -1);
   }
 
+  /* Some backends end a cancelled read with EOF, so check the flag. */
+  if (cancelRequested)
+    return nil;
   if (status != SANE_STATUS_EOF) {
     *error = [NSString stringWithFormat:@"Error reading scan data: %s",
 		       sane_strstatus(status)];
@@ -324,6 +337,9 @@ static unsigned char sample_at(const unsigned char *line, int i, int depth)
   do {
     frame = [self _readFrame:&params error:error];
     if (!frame) {
+      /* Whatever failed after a cancel request is the cancel itself. */
+      if (cancelRequested)
+	*error = nil;
       [self closeDevice];
       return nil;
     }
@@ -427,8 +443,11 @@ static unsigned char sample_at(const unsigned char *line, int i, int depth)
   rep = [self _scanImage:&error];
   if (rep)
     info = [NSDictionary dictionaryWithObject:rep forKey:@"image"];
-  else
+  else if (error)
     info = [NSDictionary dictionaryWithObject:error forKey:@"error"];
+  else
+    info = [NSDictionary dictionaryWithObject:[NSNumber numberWithBool:YES]
+				       forKey:@"cancelled"];
   [self performSelectorOnMainThread:@selector(_notifyScanFinished:)
 			 withObject:info
 		      waitUntilDone:NO];
@@ -437,9 +456,23 @@ static unsigned char sample_at(const unsigned char *line, int i, int depth)
 
 - (void)startScan
 {
+  cancelRequested = NO;
   [NSThread detachNewThreadSelector:@selector(_scanThread:)
 			   toTarget:self
 			 withObject:nil];
+}
+
+/*
+ * Stops a running scan. Called from the main thread while the scan
+ * thread may be inside sane_read(), which SANE allows.
+ */
+- (void)cancelScan
+{
+  cancelRequested = YES;
+  [deviceLock lock];
+  if (open == YES)
+    sane_cancel(handle);
+  [deviceLock unlock];
 }
 @end
 
