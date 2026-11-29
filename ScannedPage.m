@@ -1,6 +1,8 @@
 /*
  * Project: PaperScan
  *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ *
  * Author: Philippe Roussel <p.o.roussel@free.fr>
  *
  * Created: 2026-11-28 by philou
