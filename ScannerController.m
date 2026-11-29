@@ -946,19 +946,19 @@ static NSMutableArray *devarray;
   status = sane_get_devices(&devices, SANE_FALSE);
   if (status != SANE_STATUS_GOOD) {
     NSLog(@"Error while getting list of devices : %s", sane_strstatus(status));
-    RELEASE(pool);
-    return;
+  } else {
+    [devarrayLock lock];
+    [devarray removeAllObjects];
+    while (*devices) {
+      scan = [[Scanner alloc] initWithSANEDevice:(SANE_Device *)*devices];
+      [devarray addObject:scan];
+      [scan release];
+      devices++;
+    }
+    [devarrayLock unlock];
+    NSLog(@"Found %lu device(s)", [devarray count]);
   }
-  [devarrayLock lock];
-  [devarray removeAllObjects];
-  while (*devices) {
-    scan = [[Scanner alloc] initWithSANEDevice:(SANE_Device *)*devices];
-    [devarray addObject:scan];
-    [scan release];
-    devices++;
-  }
-  [devarrayLock unlock];
-  NSLog(@"Found %lu device(s)", [devarray count]);
+  /* Posted even on failure, so that observers stop waiting. */
   [self performSelectorOnMainThread:@selector(_notifyListBuilt:)
                          withObject:nil
                       waitUntilDone:NO];

@@ -64,6 +64,10 @@
   NSString *title;
   NSUInteger i;
 
+  [progress stopAnimation:self];
+  [progress setIndeterminate:NO];
+  [progress setDoubleValue:0];
+  [pubScanner setEnabled:YES];
   [pubScanner removeAllItems];
   if ([devices count] == 0) {
     [pubScanner addItemWithTitle:NSLocalizedString(@"None", nil)];
@@ -114,6 +118,13 @@
   [progress setMaxValue:1];
   [progress setDoubleValue:0];
   [imageView setImageScaling:NSImageScaleProportionallyUpOrDown];
+  /* Finding scanners can take a while (network backends especially):
+     show it until deviceListUpdated: fills the popup. */
+  [pubScanner removeAllItems];
+  [pubScanner addItemWithTitle:NSLocalizedString(@"Searching for scanners...", nil)];
+  [pubScanner setEnabled:NO];
+  [progress setIndeterminate:YES];
+  [progress startAnimation:self];
   [sctrl buildDeviceList];
 }
 
