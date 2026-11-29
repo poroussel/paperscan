@@ -13,7 +13,7 @@ include $(GNUSTEP_MAKEFILES)/common.make
 #
 # Application
 #
-VERSION = 0.3
+VERSION = 0.4
 PACKAGE_NAME = PaperScan
 APP_NAME = PaperScan
 
