@@ -123,6 +123,9 @@
   [pubScanner removeAllItems];
   [pubScanner addItemWithTitle:NSLocalizedString(@"Searching for scanners...", nil)];
   [pubScanner setEnabled:NO];
+  /* updateModes: and updateResolutions: enable them again. */
+  [pubMode setEnabled:NO];
+  [pubResolution setEnabled:NO];
   [progress setIndeterminate:YES];
   [progress startAnimation:self];
   [sctrl buildDeviceList];

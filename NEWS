@@ -1,7 +1,8 @@
 version 0.5 (unreleased)
 	* Show "Searching for scanners..." in the source popup and animate
 	  the progress bar while looking for scanners, which can take a
-	  while with network backends
+	  while with network backends. The mode and resolution popups are
+	  disabled meanwhile
 	* Stop waiting for scanners when SANE fails to list them
 
 version 0.4 (2026/11/29)
