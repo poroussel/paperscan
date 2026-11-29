@@ -1,0 +1,51 @@
+version 0.5 (unreleased)
+	* Show "Searching for scanners..." in the source popup and animate
+	  the progress bar while looking for scanners, which can take a
+	  while with network backends
+	* Stop waiting for scanners when SANE fails to list them
+
+version 0.4 (2026/11/29)
+	* Fix bug #4 : also look for network scanners (SANE net backend,
+	  saned...) instead of local devices only
+
+version 0.3 (2026/11/28)
+	* Set NSPrincipalClass to NSApplication instead of the application
+	  delegate, fixes a crash on startup on OpenBSD with clang and
+	  libobjc2
+
+version 0.2 (2026/11/28)
+	* Scan with the scanner selected in the popup and show the result
+	* Choose the scan mode (lineart, gray, color...) and resolution
+	  from the options the scanner offers, and re-read them when the
+	  mode changes
+	* Brightness and contrast sliders, enabled when the scanner
+	  supports them in the chosen mode
+	* Scan the whole scanner bed instead of the device's default area
+	  (plustek scanners default to a small corner)
+	* Show the page while it is being scanned, including scans of
+	  unknown length, with a progress bar
+	* Allow cancelling a scan in progress. The scan thread cancels
+	  itself, as calling sane_cancel() from another thread deadlocks
+	  plustek scanners. The Scan button shows "Cancelling..." until
+	  the scan stops
+	* Handle gray, color and three-pass scans with depths of 1, 8 and
+	  16 bits
+	* Save the scanned image as PNG, TIFF or JPEG, with its resolution
+	* Rotate the scanned image 90° clockwise (Document menu)
+	* Offer to save the last scan before a new one replaces it
+	* Remember the last mode, resolution, brightness and contrast used
+	  with each scanner model, and the main window size and position
+	* Fix scanner selection when two scanners share a model name
+	* Lay out the main window controls in a grid and title it PaperScan
+	* Record 288 dpi in the application icon so GNUstep draws it in
+	  icon tiles
+	* Translations : French, Spanish, Italian, German, Dutch and
+	  Portuguese
+	* Add a README describing features, dependencies and build steps
+	* Most of this version was written by Claude
+
+version 0.1 (2012/05/12)
+	* First import : a Renaissance user interface listing the scanners
+	  found by SANE, with an application icon
+	* Threaded device discovery
+	* Read device options
