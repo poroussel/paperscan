@@ -14,13 +14,14 @@
 #define _PCAPPPROJ_APPCONTROLLER_H
 
 #import "ScannerController.h"
+#import "SelectionImageView.h"
 
 @interface AppController : NSObject
 {
   IBOutlet NSPopUpButton *pubScanner;
   IBOutlet NSPopUpButton *pubResolution;
   IBOutlet NSPopUpButton *pubMode;
-  IBOutlet NSImageView *imageView;
+  IBOutlet SelectionImageView *imageView;
   IBOutlet NSButton *btScan;
   IBOutlet NSProgressIndicator *progress;
   IBOutlet NSSlider *brightnessSlider;

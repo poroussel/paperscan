@@ -119,7 +119,6 @@
   [progress setMinValue:0];
   [progress setMaxValue:1];
   [progress setDoubleValue:0];
-  [imageView setImageScaling:NSImageScaleProportionallyUpOrDown];
   /* Finding scanners can take a while (network backends especially):
      show it until deviceListUpdated: fills the popup. */
   [pubScanner removeAllItems];

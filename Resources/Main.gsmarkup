@@ -48,7 +48,7 @@
 
 	<view instanceOf="NSProgressIndicator" id="progress" height="16" halign="expand" />
 
-	<image id="image" halign="expand" valign="expand" frameStyle="photo" hasFrame="yes" />
+	<image instanceOf="SelectionImageView" id="image" halign="expand" valign="expand" />
       </vbox>
     </window>
   </objects>
