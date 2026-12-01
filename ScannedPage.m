@@ -100,6 +100,68 @@ static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
   return AUTORELEASE(out);
 }
 
+/*
+ * Returns the part of rep, an 8-bit meshed bitmap, inside region (in
+ * pixels, origin at the top-left), keeping its resolution, or nil for
+ * other bitmaps or an empty region.
+ */
+static NSBitmapImageRep *cropped(NSBitmapImageRep *rep, NSRect region)
+{
+  NSInteger w = [rep pixelsWide], h = [rep pixelsHigh];
+  NSInteger bpp = [rep bitsPerPixel] / 8;
+  NSInteger srcRow = [rep bytesPerRow];
+  NSInteger x0, y0, cw, ch, y;
+  NSBitmapImageRep *out;
+  unsigned char *dst;
+
+  region = NSIntersectionRect(NSIntegralRect(region), NSMakeRect(0, 0, w, h));
+  if ([rep bitsPerSample] != 8 || [rep isPlanar] || bpp <= 0
+      || NSIsEmptyRect(region))
+    return nil;
+  x0 = NSMinX(region);
+  y0 = NSMinY(region);
+  cw = region.size.width;
+  ch = region.size.height;
+  out = [[NSBitmapImageRep alloc]
+	  initWithBitmapDataPlanes:NULL
+			pixelsWide:cw
+			pixelsHigh:ch
+		     bitsPerSample:8
+		   samplesPerPixel:[rep samplesPerPixel]
+			  hasAlpha:[rep hasAlpha]
+			  isPlanar:NO
+		    colorSpaceName:[rep colorSpaceName]
+		       bytesPerRow:cw * bpp
+		      bitsPerPixel:bpp * 8];
+  dst = [out bitmapData];
+  for (y = 0; y < ch; y++)
+    memcpy(dst + y * cw * bpp,
+	   [rep bitmapData] + (y0 + y) * srcRow + x0 * bpp, cw * bpp);
+  [out setSize:NSMakeSize([rep size].width * cw / w,
+			  [rep size].height * ch / h)];
+  return AUTORELEASE(out);
+}
+
+/*
+ * Returns rep encoded for a file with the given extension: JPEG for
+ * jpg/jpeg, LZW-compressed TIFF for tif/tiff, otherwise PNG with its
+ * resolution recorded.
+ */
+static NSData *encoded(NSBitmapImageRep *rep, NSString *extension)
+{
+  NSString *ext = [extension lowercaseString];
+
+  if ([ext isEqualToString:@"jpg"] || [ext isEqualToString:@"jpeg"])
+    return [rep representationUsingType:NSJPEGFileType
+			     properties:[NSDictionary dictionary]];
+  if ([ext isEqualToString:@"tif"] || [ext isEqualToString:@"tiff"])
+    return [rep TIFFRepresentationUsingCompression:NSTIFFCompressionLZW
+					    factor:0];
+  return png_with_dpi([rep representationUsingType:NSPNGFileType
+					properties:[NSDictionary dictionary]],
+		      (int)([rep pixelsWide] * 72.0 / [rep size].width + 0.5));
+}
+
 @interface ScannedPage (Private)
 - (NSBitmapImageRep *)_assembledImage:(NSString **)error;
 - (void)_grow:(int)n;
@@ -276,21 +338,15 @@ static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
     ASSIGN(image, rep);
 }
 
-- (NSData *)dataForFileType:(NSString *)extension
+- (NSData *)dataForFileType:(NSString *)extension region:(NSRect)region
 {
-  NSString *ext = [extension lowercaseString];
+  NSBitmapImageRep *rep = image;
 
   if (!image)
     return nil;
-  if ([ext isEqualToString:@"jpg"] || [ext isEqualToString:@"jpeg"])
-    return [image representationUsingType:NSJPEGFileType
-			       properties:[NSDictionary dictionary]];
-  if ([ext isEqualToString:@"tif"] || [ext isEqualToString:@"tiff"])
-    return [image TIFFRepresentationUsingCompression:NSTIFFCompressionLZW
-					      factor:0];
-  return png_with_dpi([image representationUsingType:NSPNGFileType
-					  properties:[NSDictionary dictionary]],
-		      (int)([image pixelsWide] * 72.0 / [image size].width + 0.5));
+  if (!NSIsEmptyRect(region) && !(rep = cropped(image, region)))
+    return nil;
+  return encoded(rep, extension);
 }
 
 @end

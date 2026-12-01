@@ -425,7 +425,8 @@
     return NO;
 
   path = [panel filename];
-  data = [scannedPage dataForFileType:[path pathExtension]];
+  data = [scannedPage dataForFileType:[path pathExtension]
+				region:NSZeroRect];
 
   if (!data || ![data writeToFile:path atomically:YES]) {
     NSRunAlertPanel(NSLocalizedString(@"Save failed", nil),
