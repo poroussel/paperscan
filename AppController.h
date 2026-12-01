@@ -49,6 +49,7 @@
 - (void)unpaperStraighten:(id)sender;
 - (void)unpaperRemoveDarkEdges:(id)sender;
 - (void)unpaperRemoveSpecks:(id)sender;
+- (void)revertToScan:(id)sender;
 - (void)setScanner:(id)sender;
 - (void)setResolution:(id)sender;
 - (void)setMode:(id)sender;

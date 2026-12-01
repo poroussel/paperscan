@@ -12,6 +12,7 @@ PaperScan is a small GNUstep scanner front-end built on SANE.
 - Cleans up the scanned image with [unpaper](https://github.com/unpaper/unpaper),
   when it is installed: all its corrections at once, or only straightening,
   dark edge removal or speck removal
+- Reverts the image to the scan, undoing rotations and clean-ups
 - Saves the image as PNG, TIFF or JPEG, keeping its resolution
 - Offers to save the last scan before a new one replaces it
 - Remembers the last mode, resolution, brightness and contrast used with each scanner model

@@ -722,6 +722,15 @@ static BOOL is_unpaper_action(SEL action)
   [self _unpaper:PSUnpaperRemoveSpecks];
 }
 
+- (void)revertToScan:(id)sender
+{
+  if (![scannedPage isModified] || scanningScanner || unpaperTask)
+    return;
+  [scannedPage revertToScan];
+  pageUnsaved = YES;
+  [self _showScannedPage];
+}
+
 - (BOOL)validateMenuItem:(id<NSMenuItem>)item
 {
   SEL action = [item action];
@@ -729,7 +738,10 @@ static BOOL is_unpaper_action(SEL action)
   if (action == @selector(saveImage:))
     return scannedPage != nil;
   /* During a scan the view shows the scan, not scannedPage, and while
-     unpaper runs its result would replace any change. */
+     unpaper runs its result would replace any change. Reverting is only
+     useful after a rotation or a correction. */
+  if (action == @selector(revertToScan:))
+    return [scannedPage isModified] && !scanningScanner && !unpaperTask;
   if (action == @selector(rotateImage:) || is_unpaper_action(action))
     return scannedPage != nil && scanningScanner == nil && unpaperTask == nil;
   return YES;

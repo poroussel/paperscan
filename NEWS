@@ -7,6 +7,8 @@ version 0.5 (unreleased)
 	* Add an Unpaper menu, shown when unpaper is installed, to clean
 	  up the scanned image : Clean Up, Straighten, Remove Dark Edges
 	  and Remove Specks
+	* Add Revert to Scan to the Document menu, which undoes the
+	  rotations and clean-ups
 	* License PaperScan under the GPL version 2 or later : add COPYING,
 	  SPDX headers in the sources and a License section in the README
 

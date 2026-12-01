@@ -133,6 +133,7 @@ static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
   RELEASE(preview);
   RELEASE(buffer);
   RELEASE(image);
+  RELEASE(scan);
   [super dealloc];
 }
 
@@ -258,6 +259,7 @@ static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
   ASSIGN(image, [self _assembledImage:error]);
   if (!image)
     return NO;
+  ASSIGN(scan, image);
   /* The rows are no longer needed, nor the preview sharing them. */
   DESTROY(preview);
   DESTROY(buffer);
@@ -385,6 +387,19 @@ static long pnm_number(const unsigned char *p, NSUInteger len, NSUInteger *pos)
   ASSIGN(image, rep);
   RELEASE(rep);
   return YES;
+}
+
+/* rotate and setImageFromPNMData:error: replace the image, never
+   change it in place, so scan stays as scanned. */
+- (BOOL)isModified
+{
+  return image != scan;
+}
+
+- (void)revertToScan
+{
+  if (scan)
+    ASSIGN(image, scan);
 }
 
 @end

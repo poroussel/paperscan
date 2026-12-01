@@ -28,6 +28,7 @@
   BOOL threePass;
   NSBitmapImageRep *preview;  /* shares buffer's bytes */
   NSBitmapImageRep *image;    /* once finished */
+  NSBitmapImageRep *scan;     /* image as scanned, for revertToScan */
 }
 
 /* height is -1 when unknown; the page then grows with the rows added. */
@@ -61,6 +62,10 @@
 /* Replaces the image with an 8-bit binary PGM or PPM file, keeping the
    resolution. Returns NO and sets *error if the data cannot be read. */
 - (BOOL)setImageFromPNMData:(NSData *)data error:(NSString **)error;
+/* YES if the image was rotated or replaced since it was scanned. */
+- (BOOL)isModified;
+/* Undoes the rotations and replacements: back to the image as scanned. */
+- (void)revertToScan;
 @end
 
 #endif

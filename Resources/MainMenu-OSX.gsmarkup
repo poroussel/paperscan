@@ -30,7 +30,7 @@
 	<menuItem title="Close" action="performClose:" key="w"/>
 	<menuItem title="Save" action="" key="s"/>
 	<menuItem title="Save As..." action="saveImage:" key="S"/>
-	<menuItem title="Revert" action=""/>
+	<menuItem title="Revert to Scan" action="revertToScan:"/>
 	<menuSeparator/>
 	<menuItem title="Page Setup..." action="runPageLayout:" key="P"/>
 	<menuItem title="Print..." action="print:" key="p"/>
