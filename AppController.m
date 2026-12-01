@@ -113,6 +113,10 @@
 					   selector:@selector(scanUpdated:)
 					       name:PSScanUpdated
 					     object:nil];
+  [[NSNotificationCenter defaultCenter] addObserver:self
+					   selector:@selector(selectionChanged:)
+					       name:PSSelectionChanged
+					     object:imageView];
   /* The localized title from the markup, restored after a scan. */
   ASSIGN(scanTitle, [btScan title]);
   [progress setIndeterminate:NO];
@@ -332,6 +336,9 @@
 					    NSLocalizedString(@"Cancel", nil)]];
   [progress setIndeterminate:NO];
   [progress setDoubleValue:0];
+  /* The view shows the scan while it arrives: no selecting on it. The
+     selection stays, for the previous image if the scan fails. */
+  [imageView setAllowsSelection:NO];
   ASSIGN(previousImage, [imageView image]);
   ASSIGN(scanningScanner, scanner);
   [scanner startScan];
@@ -356,6 +363,7 @@
     ASSIGN(scannedPage, page);
     pageUnsaved = YES;
     [self _showScannedPage];
+    [imageView setSelection:NSZeroRect];
   } else {
     /* Cancelled or failed: show what was there before. */
     [imageView setImage:previousImage];
@@ -366,6 +374,7 @@
   DESTROY(previewImage);
   DESTROY(previousImage);
   DESTROY(scanningScanner);
+  [imageView setAllowsSelection:(scannedPage != nil)];
   [btScan setTitle:scanTitle];
   [progress stopAnimation:self];
   [progress setIndeterminate:NO];
@@ -424,8 +433,9 @@
     return NO;
 
   path = [panel filename];
+  /* Only the selected part, if any. */
   data = [scannedPage dataForFileType:[path pathExtension]
-				region:NSZeroRect];
+				region:[imageView selection]];
 
   if (!data || ![data writeToFile:path atomically:YES]) {
     NSRunAlertPanel(NSLocalizedString(@"Save failed", nil),
@@ -444,11 +454,27 @@
 
 - (void)rotateImage:(id)sender
 {
+  NSRect sel = [imageView selection];
+  CGFloat oldHeight;
+
   if (!scannedPage || scanningScanner)
     return;
+  oldHeight = [[scannedPage image] pixelsHigh];
   [scannedPage rotate];
   pageUnsaved = YES;
   [self _showScannedPage];
+  /* Turn the selection with the page: the top-left corner of the
+     rotated selection is the bottom-left one of the old one. */
+  if (!NSIsEmptyRect(sel))
+    [imageView setSelection:NSMakeRect(oldHeight - NSMaxY(sel), NSMinX(sel),
+				       sel.size.height, sel.size.width)];
+}
+
+/* The file a save writes depends on the selection. */
+- (void)selectionChanged:(NSNotification *)not
+{
+  if (scannedPage)
+    pageUnsaved = YES;
 }
 
 - (BOOL)validateMenuItem:(id<NSMenuItem>)item
