@@ -5,6 +5,11 @@
 "Document" = "Document";
 "Save Image..." = "Enregistrer l'image...";
 "Rotate 90°" = "Pivoter de 90°";
+"Unpaper" = "Unpaper";
+"Clean Up" = "Nettoyer";
+"Straighten" = "Redresser";
+"Remove Dark Edges" = "Supprimer les bords sombres";
+"Remove Specks" = "Supprimer les taches";
 "Windows" = "Fenêtres";
 "Arrange In Front" = "Tout ramener au premier plan";
 "Miniaturize Window" = "Réduire la fenêtre";

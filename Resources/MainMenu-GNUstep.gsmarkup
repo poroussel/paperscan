@@ -21,6 +21,13 @@
 	<menuItem title="Rotate 90°" action="rotateImage:" keyEquivalent="r"/>
       </menu>
 
+      <menu title="Unpaper">
+	<menuItem title="Clean Up" action="unpaperCleanUp:"/>
+	<menuItem title="Straighten" action="unpaperStraighten:"/>
+	<menuItem title="Remove Dark Edges" action="unpaperRemoveDarkEdges:"/>
+	<menuItem title="Remove Specks" action="unpaperRemoveSpecks:"/>
+      </menu>
+
       <menu title="Windows">
 	<menuItem title="Arrange In Front" action="arrangeInFront:"/>
 	<menuItem title="Miniaturize Window" action="performMiniaturize:" keyEquivalent="m"/>

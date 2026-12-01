@@ -14,8 +14,66 @@
 #import <Renaissance/Renaissance.h>
 #import "AppController.h"
 
+/* The unpaper options of each correction in the Unpaper menu. */
+typedef enum {
+  PSUnpaperCleanUp,
+  PSUnpaperStraighten,
+  PSUnpaperRemoveDarkEdges,
+  PSUnpaperRemoveSpecks
+} PSUnpaperCorrection;
+
+static NSArray *unpaper_options(PSUnpaperCorrection c)
+{
+  switch (c) {
+  case PSUnpaperStraighten:
+    /* Deskewing needs the mask scan, which finds the content. */
+    return [NSArray arrayWithObjects:@"--no-blackfilter", @"--no-noisefilter",
+		    @"--no-blurfilter", @"--no-grayfilter", @"--no-mask-center",
+		    @"--no-border-scan", @"--no-wipe", @"--no-border", nil];
+  case PSUnpaperRemoveDarkEdges:
+    return [NSArray arrayWithObjects:@"--no-noisefilter", @"--no-blurfilter",
+		    @"--no-grayfilter", @"--no-deskew", @"--no-mask-center", nil];
+  case PSUnpaperRemoveSpecks:
+    return [NSArray arrayWithObjects:@"--no-blackfilter", @"--no-grayfilter",
+		    @"--no-deskew", @"--no-mask-scan", @"--no-mask-center",
+		    @"--no-border-scan", @"--no-wipe", @"--no-border", nil];
+  default:
+    /* All of unpaper's default processing. */
+    return [NSArray array];
+  }
+}
+
+/* The unpaper executable in PATH, or nil. */
+static NSString *find_unpaper(void)
+{
+  NSString *path = [[[NSProcessInfo processInfo] environment]
+		     objectForKey:@"PATH"];
+  NSEnumerator *e = [[path componentsSeparatedByString:@":"] objectEnumerator];
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *dir, *file;
+
+  while ((dir = [e nextObject])) {
+    if (![dir length])
+      continue;
+    file = [dir stringByAppendingPathComponent:@"unpaper"];
+    if ([fm isExecutableFileAtPath:file])
+      return file;
+  }
+  return nil;
+}
+
+static BOOL is_unpaper_action(SEL action)
+{
+  return action == @selector(unpaperCleanUp:)
+    || action == @selector(unpaperStraighten:)
+    || action == @selector(unpaperRemoveDarkEdges:)
+    || action == @selector(unpaperRemoveSpecks:);
+}
+
 @interface AppController (Private)
 - (BOOL)_savePage;
+- (void)_removeUnpaperMenu;
+- (void)_stopUnpaper;
 @end
 
 @implementation AppController
@@ -55,6 +113,8 @@
   [previousImage release];
   [previewImage release];
   [scanTitle release];
+  [self _stopUnpaper];
+  [unpaperPath release];
   [super dealloc];
 }
 
@@ -131,10 +191,35 @@
   [progress setIndeterminate:YES];
   [progress startAnimation:self];
   [sctrl buildDeviceList];
+  /* unpaper is optional: without it, no Unpaper menu. */
+  ASSIGN(unpaperPath, find_unpaper());
+  if (!unpaperPath)
+    [self _removeUnpaperMenu];
+}
+
+/* Removes the main menu's item whose submenu holds the unpaper
+   actions. Found by action, since its title is translated. */
+- (void)_removeUnpaperMenu
+{
+  NSMenu *main = [NSApp mainMenu];
+  NSArray *items = [main itemArray];
+  NSUInteger i, j;
+
+  for (i = 0; i < [items count]; i++) {
+    NSMenu *sub = [[items objectAtIndex:i] submenu];
+    NSArray *subItems = [sub itemArray];
+
+    for (j = 0; j < [subItems count]; j++)
+      if (is_unpaper_action([[subItems objectAtIndex:j] action])) {
+	[main removeItem:[items objectAtIndex:i]];
+	return;
+      }
+  }
 }
 
 - (NSApplicationTerminateReply)applicationShouldTerminate:(id)sender
 {
+  [self _stopUnpaper];
   return NSTerminateNow;
 }
 
@@ -244,7 +329,7 @@
 {
   Scanner *scanner = [self selectedScanner];
 
-  [btScan setEnabled:(scanner != nil)];
+  [btScan setEnabled:(scanner != nil && !unpaperTask)];
   [scanner readOptions];
   [self updateModes:scanner];
   [self updateResolutions:scanner];
@@ -321,7 +406,7 @@
     [scanningScanner cancelScan];
     return;
   }
-  if (!scanner || ![self _confirmDiscardPage])
+  if (!scanner || unpaperTask || ![self _confirmDiscardPage])
     return;
   /* The scanner's device stays open until the scan finishes. */
   [pubScanner setEnabled:NO];
@@ -444,20 +529,209 @@
 
 - (void)rotateImage:(id)sender
 {
-  if (!scannedPage || scanningScanner)
+  if (!scannedPage || scanningScanner || unpaperTask)
     return;
   [scannedPage rotate];
   pageUnsaved = YES;
   [self _showScannedPage];
 }
 
+/* Removes unpaper's temporary files. */
+- (void)_removeUnpaperDir
+{
+  if (unpaperDir)
+    [[NSFileManager defaultManager] removeFileAtPath:unpaperDir handler:nil];
+  DESTROY(unpaperDir);
+}
+
+/* Stops a running unpaper, dropping its result. */
+- (void)_stopUnpaper
+{
+  if (!unpaperTask)
+    return;
+  [[NSNotificationCenter defaultCenter]
+    removeObserver:self
+	      name:NSTaskDidTerminateNotification
+	    object:unpaperTask];
+  if ([unpaperTask isRunning]) {
+    [unpaperTask terminate];
+    [unpaperTask waitUntilExit];
+  }
+  DESTROY(unpaperTask);
+  DESTROY(unpaperPage);
+  [self _removeUnpaperDir];
+}
+
+/* The last lines unpaper wrote to stderr, without FFmpeg's chatter. */
+- (NSString *)_unpaperErrors
+{
+  NSString *log = [NSString stringWithContentsOfFile:
+			      [unpaperDir stringByAppendingPathComponent:@"errors"]];
+  NSEnumerator *e = [[log componentsSeparatedByString:@"\n"] objectEnumerator];
+  NSMutableArray *lines = [NSMutableArray array];
+  NSString *line;
+
+  while ((line = [e nextObject]))
+    if ([line length] && ![line hasPrefix:@"["])
+      [lines addObject:line];
+  if ([lines count] > 5)
+    [lines removeObjectsInRange:NSMakeRange(0, [lines count] - 5)];
+  return [lines componentsJoinedByString:@"\n"];
+}
+
+/* Runs unpaper on the page with the options of correction c. The result
+   replaces the page in unpaperFinished:. */
+- (void)_unpaper:(PSUnpaperCorrection)c
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSData *pnm;
+  NSString *dir, *ext, *input, *output, *errors;
+  NSMutableArray *args;
+  NSTask *task;
+  BOOL launched = YES;
+
+  if (!scannedPage || scanningScanner || unpaperTask || !unpaperPath)
+    return;
+  pnm = [scannedPage pnmData];
+  if (!pnm)
+    return;
+  dir = [NSString stringWithFormat:@"PaperScan-%@",
+		  [[NSProcessInfo processInfo] globallyUniqueString]];
+  ASSIGN(unpaperDir, [NSTemporaryDirectory()
+		       stringByAppendingPathComponent:dir]);
+  /* Name the files after their type: FFmpeg, which unpaper 7 reads and
+     writes them with, goes by the extension. */
+  ext = [[scannedPage image] samplesPerPixel] == 1 ? @"pgm" : @"ppm";
+  input = [unpaperDir stringByAppendingPathComponent:
+			[@"input" stringByAppendingPathExtension:ext]];
+  output = [unpaperDir stringByAppendingPathComponent:
+			 [@"output" stringByAppendingPathExtension:ext]];
+  errors = [unpaperDir stringByAppendingPathComponent:@"errors"];
+  if (![fm createDirectoryAtPath:unpaperDir attributes:nil]
+      || ![pnm writeToFile:input atomically:NO]
+      || ![fm createFileAtPath:errors contents:nil attributes:nil]) {
+    NSRunAlertPanel(NSLocalizedString(@"Unpaper failed", nil),
+		    NSLocalizedString(@"Unable to write %@", nil),
+		    NSLocalizedString(@"OK", nil), nil, nil, unpaperDir);
+    [self _removeUnpaperDir];
+    return;
+  }
+
+  args = [NSMutableArray arrayWithObjects:@"--overwrite", @"--type", ext, nil];
+  if ([scannedPage dpi] > 0)
+    [args addObjectsFromArray:
+	    [NSArray arrayWithObjects:@"--dpi",
+		     [NSString stringWithFormat:@"%d", [scannedPage dpi]], nil]];
+  [args addObjectsFromArray:unpaper_options(c)];
+  [args addObject:input];
+  [args addObject:output];
+
+  task = [NSTask new];
+  [task setLaunchPath:unpaperPath];
+  [task setArguments:args];
+  [task setStandardInput:[NSFileHandle fileHandleWithNullDevice]];
+  [task setStandardOutput:[NSFileHandle fileHandleWithNullDevice]];
+  [task setStandardError:[NSFileHandle fileHandleForWritingAtPath:errors]];
+  [[NSNotificationCenter defaultCenter]
+    addObserver:self
+       selector:@selector(unpaperFinished:)
+	   name:NSTaskDidTerminateNotification
+	 object:task];
+  NS_DURING
+    [task launch];
+  NS_HANDLER
+    launched = NO;
+  NS_ENDHANDLER
+  if (!launched) {
+    [[NSNotificationCenter defaultCenter] removeObserver:self
+						    name:NSTaskDidTerminateNotification
+						  object:task];
+    [task release];
+    [self _removeUnpaperDir];
+    NSRunAlertPanel(NSLocalizedString(@"Unpaper failed", nil),
+		    NSLocalizedString(@"Unable to run %@", nil),
+		    NSLocalizedString(@"OK", nil), nil, nil, unpaperPath);
+    return;
+  }
+  unpaperTask = task;
+  ASSIGN(unpaperPage, scannedPage);
+  /* No new scan while the page is being corrected. */
+  [btScan setEnabled:NO];
+  [progress setIndeterminate:YES];
+  [progress startAnimation:self];
+}
+
+- (void)unpaperFinished:(NSNotification *)not
+{
+  NSString *output, *error = nil;
+  NSData *data;
+  BOOL ok = NO;
+
+  [[NSNotificationCenter defaultCenter]
+    removeObserver:self
+	      name:NSTaskDidTerminateNotification
+	    object:unpaperTask];
+  if ([unpaperTask terminationStatus] == 0) {
+    output = [unpaperDir stringByAppendingPathComponent:
+			   [@"output" stringByAppendingPathExtension:
+				[[unpaperPage image] samplesPerPixel] == 1
+			      ? @"pgm" : @"ppm"]];
+    data = [NSData dataWithContentsOfFile:output];
+    if (!data)
+      error = NSLocalizedString(@"Unpaper produced no image", nil);
+    else
+      ok = [unpaperPage setImageFromPNMData:data error:&error];
+  } else {
+    error = [self _unpaperErrors];
+  }
+  [progress stopAnimation:self];
+  [progress setIndeterminate:NO];
+  [progress setDoubleValue:0];
+  [btScan setEnabled:([self selectedScanner] != nil)];
+  if (ok && unpaperPage == scannedPage) {
+    pageUnsaved = YES;
+    [self _showScannedPage];
+  }
+  DESTROY(unpaperTask);
+  DESTROY(unpaperPage);
+  [self _removeUnpaperDir];
+  if (!ok)
+    NSRunAlertPanel(NSLocalizedString(@"Unpaper failed", nil), @"%@",
+		    NSLocalizedString(@"OK", nil), nil, nil,
+		    [error length] ? error
+		    : NSLocalizedString(@"Unpaper did not finish", nil));
+}
+
+- (void)unpaperCleanUp:(id)sender
+{
+  [self _unpaper:PSUnpaperCleanUp];
+}
+
+- (void)unpaperStraighten:(id)sender
+{
+  [self _unpaper:PSUnpaperStraighten];
+}
+
+- (void)unpaperRemoveDarkEdges:(id)sender
+{
+  [self _unpaper:PSUnpaperRemoveDarkEdges];
+}
+
+- (void)unpaperRemoveSpecks:(id)sender
+{
+  [self _unpaper:PSUnpaperRemoveSpecks];
+}
+
 - (BOOL)validateMenuItem:(id<NSMenuItem>)item
 {
-  if ([item action] == @selector(saveImage:))
+  SEL action = [item action];
+
+  if (action == @selector(saveImage:))
     return scannedPage != nil;
-  /* During a scan the view shows the scan, not scannedPage. */
-  if ([item action] == @selector(rotateImage:))
-    return scannedPage != nil && scanningScanner == nil;
+  /* During a scan the view shows the scan, not scannedPage, and while
+     unpaper runs its result would replace any change. */
+  if (action == @selector(rotateImage:) || is_unpaper_action(action))
+    return scannedPage != nil && scanningScanner == nil && unpaperTask == nil;
   return YES;
 }
 

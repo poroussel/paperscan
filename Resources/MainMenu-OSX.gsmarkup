@@ -47,6 +47,13 @@
         <menuItem title="Select All" action="selectAll:" key="a"/>
       </menu>
 
+      <menu title="Unpaper">
+	<menuItem title="Clean Up" action="unpaperCleanUp:"/>
+	<menuItem title="Straighten" action="unpaperStraighten:"/>
+	<menuItem title="Remove Dark Edges" action="unpaperRemoveDarkEdges:"/>
+	<menuItem title="Remove Specks" action="unpaperRemoveSpecks:"/>
+      </menu>
+
       <menu title="Window" type="windows">
 	<menuItem title="Close Window" action="performClose:" key="w"/>
         <menuItem title="Minimize Window" action="performMiniaturize:"

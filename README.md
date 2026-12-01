@@ -9,6 +9,9 @@ PaperScan is a small GNUstep scanner front-end built on SANE.
 - Adjusts brightness and contrast, when the scanner supports them
 - Shows the page while it is being scanned, with a progress bar, and can cancel the scan
 - Rotates the scanned image 90° clockwise
+- Cleans up the scanned image with [unpaper](https://github.com/unpaper/unpaper),
+  when it is installed: all its corrections at once, or only straightening,
+  dark edge removal or speck removal
 - Saves the image as PNG, TIFF or JPEG, keeping its resolution
 - Offers to save the last scan before a new one replaces it
 - Remembers the last mode, resolution, brightness and contrast used with each scanner model
@@ -20,10 +23,12 @@ PaperScan is a small GNUstep scanner front-end built on SANE.
 - GNUstep (base, gui and make)
 - Renaissance
 - SANE
+- unpaper (optional, at run time, for the Unpaper menu)
 
 On Debian/Ubuntu:
 
     # apt-get install libsane-dev librenaissance-dev libgnustep-gui-dev
+    # apt-get install unpaper
 
 ## Building
 

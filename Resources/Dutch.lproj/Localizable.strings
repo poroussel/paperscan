@@ -22,3 +22,8 @@
 "Save" = "Bewaren";
 "Don't Save" = "Niet bewaren";
 "Searching for scanners..." = "Scanners zoeken...";
+"Unpaper failed" = "Unpaper mislukt";
+"Unable to run %@" = "Kan %@ niet uitvoeren";
+"Unpaper produced no image" = "Unpaper heeft geen afbeelding gemaakt";
+"Unpaper did not finish" = "Unpaper is niet voltooid";
+"Unsupported image format" = "Niet-ondersteunde afbeeldingsindeling";

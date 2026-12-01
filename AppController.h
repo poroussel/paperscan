@@ -35,12 +35,20 @@
   NSImage *previousImage;     /* shown again if the scan fails */
   NSImage *previewImage;      /* the scan being filled in */
   NSString *scanTitle;        /* the Scan button's title */
+  NSString *unpaperPath;      /* nil if unpaper is not installed */
+  NSTask *unpaperTask;        /* non-nil while unpaper runs */
+  NSString *unpaperDir;       /* its temporary files */
+  ScannedPage *unpaperPage;   /* the page it corrects */
 }
 
 - (void)showPrefPanel:(id)sender;
 - (void)scanPage:(id)sender;
 - (void)saveImage:(id)sender;
 - (void)rotateImage:(id)sender;
+- (void)unpaperCleanUp:(id)sender;
+- (void)unpaperStraighten:(id)sender;
+- (void)unpaperRemoveDarkEdges:(id)sender;
+- (void)unpaperRemoveSpecks:(id)sender;
 - (void)setScanner:(id)sender;
 - (void)setResolution:(id)sender;
 - (void)setMode:(id)sender;

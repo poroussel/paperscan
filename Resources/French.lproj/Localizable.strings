@@ -22,3 +22,8 @@
 "Save" = "Enregistrer";
 "Don't Save" = "Ne pas enregistrer";
 "Searching for scanners..." = "Recherche des scanners...";
+"Unpaper failed" = "Échec d'Unpaper";
+"Unable to run %@" = "Impossible de lancer %@";
+"Unpaper produced no image" = "Unpaper n'a produit aucune image";
+"Unpaper did not finish" = "Unpaper ne s'est pas terminé";
+"Unsupported image format" = "Format d'image non pris en charge";

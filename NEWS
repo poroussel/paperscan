@@ -4,6 +4,9 @@ version 0.5 (unreleased)
 	  while with network backends. The mode and resolution popups are
 	  disabled meanwhile
 	* Stop waiting for scanners when SANE fails to list them
+	* Add an Unpaper menu, shown when unpaper is installed, to clean
+	  up the scanned image : Clean Up, Straighten, Remove Dark Edges
+	  and Remove Specks
 	* License PaperScan under the GPL version 2 or later : add COPYING,
 	  SPDX headers in the sources and a License section in the README
 
