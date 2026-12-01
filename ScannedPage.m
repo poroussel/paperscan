@@ -9,6 +9,7 @@
  *
  */
 
+#include <ctype.h>
 #import "ScannedPage.h"
 
 /* CRC-32 as used by PNG chunks. */
@@ -291,6 +292,99 @@ static NSBitmapImageRep *rotated_clockwise(NSBitmapImageRep *rep)
   return png_with_dpi([image representationUsingType:NSPNGFileType
 					  properties:[NSDictionary dictionary]],
 		      (int)([image pixelsWide] * 72.0 / [image size].width + 0.5));
+}
+
+- (int)dpi
+{
+  return dpi;
+}
+
+- (NSData *)pnmData
+{
+  NSInteger w = [image pixelsWide], h = [image pixelsHigh];
+  NSInteger spp = [image samplesPerPixel];
+  NSInteger rowBytes = w * spp, y;
+  const unsigned char *src = [image bitmapData];
+  NSMutableData *out;
+
+  if (!image || [image bitsPerSample] != 8 || [image isPlanar]
+      || [image hasAlpha] || (spp != 1 && spp != 3))
+    return nil;
+  out = [NSMutableData dataWithCapacity:rowBytes * h + 32];
+  [out appendData:[[NSString stringWithFormat:@"P%d\n%ld %ld\n255\n",
+					      spp == 1 ? 5 : 6, (long)w, (long)h]
+		    dataUsingEncoding:NSASCIIStringEncoding]];
+  /* Bitmap rows may be padded; PNM rows are not. */
+  for (y = 0; y < h; y++)
+    [out appendBytes:src + y * [image bytesPerRow] length:rowBytes];
+  return out;
+}
+
+/* Reads the next number of a PNM header at *pos, skipping white space
+   and comments. Returns -1 if there is none. */
+static long pnm_number(const unsigned char *p, NSUInteger len, NSUInteger *pos)
+{
+  long n = -1;
+
+  while (*pos < len) {
+    if (p[*pos] == '#')
+      while (*pos < len && p[*pos] != '\n')
+	(*pos)++;
+    else if (isspace(p[*pos]))
+      (*pos)++;
+    else
+      break;
+  }
+  while (*pos < len && isdigit(p[*pos])) {
+    n = (n < 0 ? 0 : n * 10) + (p[*pos] - '0');
+    if (n > 1000000)
+      return -1;
+    (*pos)++;
+  }
+  return n;
+}
+
+- (BOOL)setImageFromPNMData:(NSData *)data error:(NSString **)error
+{
+  const unsigned char *p = [data bytes];
+  NSUInteger len = [data length], pos = 2;
+  long w, h, maxval;
+  int spp;
+  NSBitmapImageRep *rep;
+
+  if (!image || len < 2 || p[0] != 'P' || (p[1] != '5' && p[1] != '6')) {
+    *error = NSLocalizedString(@"Unsupported image format", nil);
+    return NO;
+  }
+  spp = p[1] == '5' ? 1 : 3;
+  w = pnm_number(p, len, &pos);
+  h = pnm_number(p, len, &pos);
+  maxval = pnm_number(p, len, &pos);
+  /* A single white space character ends the header. */
+  pos++;
+  if (w <= 0 || h <= 0 || maxval != 255
+      || pos > len || len - pos < (NSUInteger)(w * h * spp)) {
+    *error = NSLocalizedString(@"Unsupported image format", nil);
+    return NO;
+  }
+  rep = [[NSBitmapImageRep alloc]
+	  initWithBitmapDataPlanes:NULL
+			pixelsWide:w
+			pixelsHigh:h
+		     bitsPerSample:8
+		   samplesPerPixel:spp
+			  hasAlpha:NO
+			  isPlanar:NO
+		    colorSpaceName:(spp == 1 ? NSDeviceWhiteColorSpace
+					     : NSDeviceRGBColorSpace)
+		       bytesPerRow:w * spp
+		      bitsPerPixel:8 * spp];
+  memcpy([rep bitmapData], p + pos, (size_t)(w * h * spp));
+  if (dpi > 0)
+    [rep setSize:NSMakeSize(w * 72.0 / dpi, h * 72.0 / dpi)];
+  ASSIGN(image, rep);
+  RELEASE(rep);
+  return YES;
 }
 
 @end

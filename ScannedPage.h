@@ -54,6 +54,13 @@
    jpg/jpeg, LZW-compressed TIFF for tif/tiff, otherwise PNG with its
    resolution recorded. */
 - (NSData *)dataForFileType:(NSString *)extension;
+/* The resolution in dpi, or 0 if unknown. */
+- (int)dpi;
+/* The image as a binary PGM (gray) or PPM (RGB) file. */
+- (NSData *)pnmData;
+/* Replaces the image with an 8-bit binary PGM or PPM file, keeping the
+   resolution. Returns NO and sets *error if the data cannot be read. */
+- (BOOL)setImageFromPNMData:(NSData *)data error:(NSString **)error;
 @end
 
 #endif
