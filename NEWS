@@ -1,4 +1,4 @@
-version 0.5 (unreleased)
+version 0.5 (2026/12/05)
 	* Show "Searching for scanners..." in the source popup and animate
 	  the progress bar while looking for scanners, which can take a
 	  while with network backends. The mode and resolution popups are
