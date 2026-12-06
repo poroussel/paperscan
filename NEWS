@@ -1,6 +1,9 @@
 version 0.6 (unreleased)
 	* Remember the scanner last chosen and select it again at startup,
 	  once the scanners are found
+	* Fix the Unpaper menu never finishing after a scan with the plustek
+	  backend (CanoScan), whose sane_start() replaced the SIGCHLD handler
+	  GNUstep relies on to see unpaper exit
 
 version 0.5 (2026/12/05)
 	* Show "Searching for scanners..." in the source popup and animate

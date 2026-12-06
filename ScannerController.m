@@ -11,6 +11,7 @@
 
 #import <AppKit/AppKit.h>
 #import "ScannerController.h"
+#include <signal.h>
 
 @implementation Scanner
 - (id)initWithSANEDevice:(SANE_Device *)device
@@ -717,6 +718,23 @@ static void convert_line(const unsigned char *line, unsigned char *row,
 }
 
 /*
+ * sane_start() that keeps the process's SIGCHLD handler. Some backends
+ * install their own and leave it there (plustek, whose handler only logs),
+ * which hides child exits from GNUstep: NSTask then never posts
+ * NSTaskDidTerminateNotification, and unpaper seems to run forever.
+ */
+static SANE_Status start_scan(SANE_Handle handle)
+{
+  struct sigaction chld;
+  BOOL saved = (sigaction(SIGCHLD, NULL, &chld) == 0);
+  SANE_Status status = sane_start(handle);
+
+  if (saved)
+    sigaction(SIGCHLD, &chld, NULL);
+  return status;
+}
+
+/*
  * Scans one page, sending its geometry and then its rows to the main
  * thread. Returns NO and sets *error on failure (error is left nil when
  * the scan was cancelled).
@@ -743,7 +761,7 @@ static void convert_line(const unsigned char *line, unsigned char *row,
   do {
     if (cancelRequested)
       goto fail;
-    status = sane_start(handle);
+    status = start_scan(handle);
     if (status != SANE_STATUS_GOOD) {
       *error = [NSString stringWithFormat:NSLocalizedString(@"Error starting scan: %s", nil),
 			 sane_strstatus(status)];
