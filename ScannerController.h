@@ -49,6 +49,8 @@ typedef enum {
 - (id)initWithSANEDevice:(SANE_Device *)device;
 - (NSString *)model;
 - (NSString *)name;
+/* "vendor model": identifies the model whatever port it is on. */
+- (NSString *)preferencesKey;
 - (BOOL)openDevice;
 - (void)closeDevice;
 - (BOOL)isOpen;

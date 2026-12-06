@@ -16,6 +16,7 @@ PaperScan is a small GNUstep scanner front-end built on SANE.
 - Saves the image as PNG, TIFF or JPEG, keeping its resolution
 - Offers to save the last scan before a new one replaces it
 - Remembers the last mode, resolution, brightness and contrast used with each scanner model
+- Remembers the scanner last chosen and selects it again at startup
 - Remembers the window's size and position
 - Available in English, French, Spanish, Italian, German, Dutch and Portuguese
 

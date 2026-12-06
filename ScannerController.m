@@ -300,7 +300,7 @@ static double adjustment_round(double v, double min, double max, double quant)
  */
 static NSString * const PSScannersDefault = @"Scanners";
 
-- (NSString *)_preferencesKey
+- (NSString *)preferencesKey
 {
   return [NSString stringWithFormat:@"%@ %@", vendor, model];
 }
@@ -311,7 +311,7 @@ static NSString * const PSScannersDefault = @"Scanners";
   NSDictionary *all, *prefs;
 
   all = [[NSUserDefaults standardUserDefaults] dictionaryForKey:PSScannersDefault];
-  prefs = [all objectForKey:[self _preferencesKey]];
+  prefs = [all objectForKey:[self preferencesKey]];
   return [prefs isKindOfClass:[NSDictionary class]] ? prefs : nil;
 }
 
@@ -333,7 +333,7 @@ static NSString * const PSScannersDefault = @"Scanners";
     if (adjust[a].available)
       [prefs setObject:[NSNumber numberWithDouble:adjust[a].value]
 		forKey:adjustment_keys[a]];
-  [all setObject:prefs forKey:[self _preferencesKey]];
+  [all setObject:prefs forKey:[self preferencesKey]];
   [defaults setObject:all forKey:PSScannersDefault];
   [defaults synchronize];
 }

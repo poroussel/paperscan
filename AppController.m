@@ -74,6 +74,7 @@ static BOOL is_unpaper_action(SEL action)
 - (BOOL)_savePage;
 - (void)_removeUnpaperMenu;
 - (void)_stopUnpaper;
+- (void)_scannerSelected;
 @end
 
 @implementation AppController
@@ -118,6 +119,54 @@ static BOOL is_unpaper_action(SEL action)
   [super dealloc];
 }
 
+/*
+ * The scanner last chosen is kept in the "Scanner" default as
+ * { Model = "vendor model"; Device = name; }. The device name tells
+ * scanners of the same model apart, but for USB scanners it changes
+ * with the port, so the model alone is enough when the name is gone.
+ */
+static NSString * const PSScannerDefault = @"Scanner";
+
+/* Returns the index in devices of the scanner last chosen, or 0. */
+- (NSUInteger)_indexOfSavedScanner:(NSArray *)devices
+{
+  NSDictionary *saved;
+  NSString *model, *name;
+  NSUInteger i, found = NSNotFound;
+  Scanner *scanner;
+
+  saved = [[NSUserDefaults standardUserDefaults] dictionaryForKey:PSScannerDefault];
+  model = [saved objectForKey:@"Model"];
+  name = [saved objectForKey:@"Device"];
+  if (![model isKindOfClass:[NSString class]])
+    return 0;
+  for (i = 0; i < [devices count]; i++) {
+    scanner = [devices objectAtIndex:i];
+    if (![[scanner preferencesKey] isEqualToString:model])
+      continue;
+    if ([name isKindOfClass:[NSString class]] && [[scanner name] isEqualToString:name])
+      return i;
+    if (found == NSNotFound)
+      found = i;
+  }
+  return found == NSNotFound ? 0 : found;
+}
+
+/* Saves the selected scanner, as the one to select next time. */
+- (void)_saveSelectedScanner
+{
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  Scanner *scanner = [self selectedScanner];
+
+  if (!scanner)
+    return;
+  [defaults setObject:[NSDictionary dictionaryWithObjectsAndKeys:
+				      [scanner preferencesKey], @"Model",
+				    [scanner name], @"Device", nil]
+	       forKey:PSScannerDefault];
+  [defaults synchronize];
+}
+
 - (void)deviceListUpdated:(NSNotification *)not
 {
   NSArray *devices = [sctrl availableScanner];
@@ -151,7 +200,8 @@ static BOOL is_unpaper_action(SEL action)
     [pubScanner addItemWithTitle:title];
     [[pubScanner lastItem] setTag:i];
   }
-  [self setScanner:pubScanner];
+  [pubScanner selectItemAtIndex:[self _indexOfSavedScanner:devices]];
+  [self _scannerSelected];
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotif
@@ -325,7 +375,8 @@ static BOOL is_unpaper_action(SEL action)
   }
 }
 
-- (void)setScanner:(id)sender
+/* Shows the options of the scanner selected in the popup. */
+- (void)_scannerSelected
 {
   Scanner *scanner = [self selectedScanner];
 
@@ -334,6 +385,12 @@ static BOOL is_unpaper_action(SEL action)
   [self updateModes:scanner];
   [self updateResolutions:scanner];
   [self updateAdjustments:scanner];
+}
+
+- (void)setScanner:(id)sender
+{
+  [self _saveSelectedScanner];
+  [self _scannerSelected];
 }
 
 - (void)setMode:(id)sender

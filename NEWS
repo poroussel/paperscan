@@ -1,3 +1,7 @@
+version 0.6 (unreleased)
+	* Remember the scanner last chosen and select it again at startup,
+	  once the scanners are found
+
 version 0.5 (2026/12/05)
 	* Show "Searching for scanners..." in the source popup and animate
 	  the progress bar while looking for scanners, which can take a
