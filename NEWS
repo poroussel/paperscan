@@ -1,4 +1,4 @@
-version 0.6 (unreleased)
+version 0.6 (2026/12/13)
 	* Remember the scanner last chosen and select it again at startup,
 	  once the scanners are found
 	* Fix the Unpaper menu never finishing after a scan with the plustek
