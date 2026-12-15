@@ -47,7 +47,8 @@ endif
 PaperScan_HEADER_FILES = \
 AppController.h \
 ScannedPage.h \
-ScannerController.h
+ScannerController.h \
+SelectionImageView.h
 
 #
 # Class files
@@ -55,7 +56,8 @@ ScannerController.h
 PaperScan_OBJC_FILES = \
 AppController.m \
 ScannedPage.m \
-ScannerController.m
+ScannerController.m \
+SelectionImageView.m
 
 #
 # Other sources

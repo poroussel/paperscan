@@ -51,10 +51,11 @@
 - (NSBitmapImageRep *)image;
 /* Turns the image 90 degrees clockwise. */
 - (void)rotate;
-/* The image encoded for a file with the given extension: JPEG for
-   jpg/jpeg, LZW-compressed TIFF for tif/tiff, otherwise PNG with its
-   resolution recorded. */
-- (NSData *)dataForFileType:(NSString *)extension;
+/* The part of the image inside region (in pixels, origin at the
+   top-left; NSZeroRect for all of it) encoded for a file with the given
+   extension: JPEG for jpg/jpeg, LZW-compressed TIFF for tif/tiff,
+   otherwise PNG with its resolution recorded. */
+- (NSData *)dataForFileType:(NSString *)extension region:(NSRect)region;
 /* The resolution in dpi, or 0 if unknown. */
 - (int)dpi;
 /* The image as a binary PGM (gray) or PPM (RGB) file. */

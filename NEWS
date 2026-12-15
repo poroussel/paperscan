@@ -16,6 +16,8 @@ version 0.5 (2026/12/05)
 	  and Remove Specks
 	* Add Revert to Scan to the Document menu, which undoes the
 	  rotations and clean-ups
+	* Drag out a region on the scanned image to save only that part.
+	  A click or Escape clears it, and it turns with the image
 	* License PaperScan under the GPL version 2 or later : add COPYING,
 	  SPDX headers in the sources and a License section in the README
 

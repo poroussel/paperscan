@@ -223,13 +223,16 @@ static NSString * const PSScannerDefault = @"Scanner";
 					   selector:@selector(scanUpdated:)
 					       name:PSScanUpdated
 					     object:nil];
+  [[NSNotificationCenter defaultCenter] addObserver:self
+					   selector:@selector(selectionChanged:)
+					       name:PSSelectionChanged
+					     object:imageView];
   /* The localized title from the markup, restored after a scan. */
   ASSIGN(scanTitle, [btScan title]);
   [progress setIndeterminate:NO];
   [progress setMinValue:0];
   [progress setMaxValue:1];
   [progress setDoubleValue:0];
-  [imageView setImageScaling:NSImageScaleProportionallyUpOrDown];
   /* Finding scanners can take a while (network backends especially):
      show it until deviceListUpdated: fills the popup. */
   [pubScanner removeAllItems];
@@ -475,6 +478,9 @@ static NSString * const PSScannerDefault = @"Scanner";
 					    NSLocalizedString(@"Cancel", nil)]];
   [progress setIndeterminate:NO];
   [progress setDoubleValue:0];
+  /* The view shows the scan while it arrives: no selecting on it. The
+     selection stays, for the previous image if the scan fails. */
+  [imageView setAllowsSelection:NO];
   ASSIGN(previousImage, [imageView image]);
   ASSIGN(scanningScanner, scanner);
   [scanner startScan];
@@ -499,6 +505,7 @@ static NSString * const PSScannerDefault = @"Scanner";
     ASSIGN(scannedPage, page);
     pageUnsaved = YES;
     [self _showScannedPage];
+    [imageView setSelection:NSZeroRect];
   } else {
     /* Cancelled or failed: show what was there before. */
     [imageView setImage:previousImage];
@@ -509,6 +516,7 @@ static NSString * const PSScannerDefault = @"Scanner";
   DESTROY(previewImage);
   DESTROY(previousImage);
   DESTROY(scanningScanner);
+  [imageView setAllowsSelection:(scannedPage != nil)];
   [btScan setTitle:scanTitle];
   [progress stopAnimation:self];
   [progress setIndeterminate:NO];
@@ -567,7 +575,9 @@ static NSString * const PSScannerDefault = @"Scanner";
     return NO;
 
   path = [panel filename];
-  data = [scannedPage dataForFileType:[path pathExtension]];
+  /* Only the selected part, if any. */
+  data = [scannedPage dataForFileType:[path pathExtension]
+				region:[imageView selection]];
 
   if (!data || ![data writeToFile:path atomically:YES]) {
     NSRunAlertPanel(NSLocalizedString(@"Save failed", nil),
@@ -586,11 +596,27 @@ static NSString * const PSScannerDefault = @"Scanner";
 
 - (void)rotateImage:(id)sender
 {
+  NSRect sel = [imageView selection];
+  CGFloat oldHeight;
+
   if (!scannedPage || scanningScanner || unpaperTask)
     return;
+  oldHeight = [[scannedPage image] pixelsHigh];
   [scannedPage rotate];
   pageUnsaved = YES;
   [self _showScannedPage];
+  /* Turn the selection with the page: the top-left corner of the
+     rotated selection is the bottom-left one of the old one. */
+  if (!NSIsEmptyRect(sel))
+    [imageView setSelection:NSMakeRect(oldHeight - NSMaxY(sel), NSMinX(sel),
+				       sel.size.height, sel.size.width)];
+}
+
+/* The file a save writes depends on the selection. */
+- (void)selectionChanged:(NSNotification *)not
+{
+  if (scannedPage)
+    pageUnsaved = YES;
 }
 
 /* Removes unpaper's temporary files. */
@@ -747,6 +773,8 @@ static NSString * const PSScannerDefault = @"Scanner";
   [btScan setEnabled:([self selectedScanner] != nil)];
   if (ok && unpaperPage == scannedPage) {
     pageUnsaved = YES;
+    /* The corrected image can be another size, its content moved. */
+    [imageView setSelection:NSZeroRect];
     [self _showScannedPage];
   }
   DESTROY(unpaperTask);
@@ -785,6 +813,8 @@ static NSString * const PSScannerDefault = @"Scanner";
     return;
   [scannedPage revertToScan];
   pageUnsaved = YES;
+  /* The selection was made on the rotated or corrected image. */
+  [imageView setSelection:NSZeroRect];
   [self _showScannedPage];
 }
 
