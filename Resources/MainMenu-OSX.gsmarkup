@@ -21,16 +21,16 @@
       </menu>
       
       <menu title="File">
-        <menuItem title="New" action="" key="n"/>
-	<menuItem title="Open..." action="" key="o"/>
+        <menuItem title="Scan..." action="showScannerPanel:" key="n"/>
+	<menuItem title="Open..." action="openDocument:" key="o"/>
 	<menu title="Open Recent" type="openRecent">
 	  <menuItem title="Clear menu" action=""/>
 	</menu>
 	<menuSeparator/>
 	<menuItem title="Close" action="performClose:" key="w"/>
-	<menuItem title="Save" action="" key="s"/>
-	<menuItem title="Save As..." action="saveImage:" key="S"/>
-	<menuItem title="Revert to Scan" action="revertToScan:"/>
+	<menuItem title="Save" action="saveDocument:" key="s"/>
+	<menuItem title="Save As..." action="saveDocumentAs:" key="S"/>
+	<menuItem title="Revert to Saved" action="revertDocumentToSaved:"/>
 	<menuSeparator/>
 	<menuItem title="Page Setup..." action="runPageLayout:" key="P"/>
 	<menuItem title="Print..." action="print:" key="p"/>
@@ -45,6 +45,12 @@
 	<menuItem title="Paste" action="paste:" key="v"/>
 	<menuItem title="Delete" action="delete:"/>
         <menuItem title="Select All" action="selectAll:" key="a"/>
+      </menu>
+
+      <menu title="Image">
+	<menuItem title="Rotate 90°" action="rotateImage:" key="r"/>
+	<menuItem title="Crop to Selection" action="cropImage:" key="k"/>
+	<menuItem title="Revert to Scan" action="revertToScan:"/>
       </menu>
 
       <menu title="Unpaper">

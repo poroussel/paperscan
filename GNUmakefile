@@ -23,12 +23,13 @@ APP_NAME = PaperScan
 #
 PaperScan_RESOURCE_FILES_DIR = Resources
 PaperScan_RESOURCE_FILES = \
-Main.gsmarkup \
+ScanPanel.gsmarkup \
+Document.gsmarkup \
 PaperScan.png
 
 PaperScan_LANGUAGES = French Spanish Italian German Dutch Portuguese
 PaperScan_LOCALIZED_RESOURCE_FILES = \
-Main.strings \
+ScanPanel.strings \
 MainMenu-GNUstep.strings \
 Localizable.strings
 
@@ -46,6 +47,8 @@ endif
 #
 PaperScan_HEADER_FILES = \
 AppController.h \
+PSDocument.h \
+ScanPanelController.h \
 ScannedPage.h \
 ScannerController.h \
 SelectionImageView.h
@@ -55,6 +58,8 @@ SelectionImageView.h
 #
 PaperScan_OBJC_FILES = \
 AppController.m \
+PSDocument.m \
+ScanPanelController.m \
 ScannedPage.m \
 ScannerController.m \
 SelectionImageView.m

@@ -2,7 +2,7 @@
 <!DOCTYPE gsmarkup>
 <gsmarkup>
   <objects>
-    <window id="mainWindow" title="PaperScan" minWidth="400" minHeight="400" autosaveName="MainWindow">
+    <panel id="panel" title="Scanner" minWidth="400" autosaveName="ScannerPanel">
       <vbox>
 	<!-- A grid, so that the colons of each label column line up. -->
 	<grid>
@@ -47,10 +47,8 @@
 	</grid>
 
 	<view instanceOf="NSProgressIndicator" id="progress" height="16" halign="expand" />
-
-	<image instanceOf="SelectionImageView" id="image" halign="expand" valign="expand" />
       </vbox>
-    </window>
+    </panel>
   </objects>
 
   <!-- outlets -->
@@ -59,7 +57,7 @@
     <outlet source="#NSOwner" target="#resolution" key="pubResolution" />
     <outlet source="#NSOwner" target="#mode" key="pubMode" />
     <outlet source="#NSOwner" target="#scanbutton" key="btScan" />
-    <outlet source="#NSOwner" target="#image" key="imageView" />
+    <outlet source="#NSOwner" target="#panel" key="panel" />
     <outlet source="#NSOwner" target="#progress" key="progress" />
     <outlet source="#NSOwner" target="#brightness" key="brightnessSlider" />
     <outlet source="#NSOwner" target="#brightnessValue" key="brightnessValue" />

@@ -1,3 +1,20 @@
+version 0.7 (unreleased)
+	* Make PaperScan document based. The scanner settings and the Scan
+	  button move to a scanner panel (Document > Scan...), and each scan
+	  opens in its own window, which closes if the scan is cancelled or
+	  fails. Closing a window during its scan cancels it
+	* Open PNG, TIFF and JPEG files (Document > Open..., or from the
+	  command line and file managers), and save with Save, Save As and
+	  Save To, choosing the format in the save panel. Revert to Saved
+	  reloads the file
+	* Ask to save unsaved pages when closing them or quitting, instead
+	  of before each new scan
+	* Drag out a region on the image, then crop it with Image > Crop to
+	  Selection. A click or Escape clears the selection, and it turns
+	  with the image
+	* Undo and Redo rotations, crops, unpaper corrections and Revert to
+	  Scan. Rotate 90° and Revert to Scan move to a new Image menu
+
 version 0.6 (2026/12/13)
 	* Remember the scanner last chosen and select it again at startup,
 	  once the scanners are found
@@ -16,8 +33,6 @@ version 0.5 (2026/12/05)
 	  and Remove Specks
 	* Add Revert to Scan to the Document menu, which undoes the
 	  rotations and clean-ups
-	* Drag out a region on the scanned image to save only that part.
-	  A click or Escape clears it, and it turns with the image
 	* License PaperScan under the GPL version 2 or later : add COPYING,
 	  SPDX headers in the sources and a License section in the README
 

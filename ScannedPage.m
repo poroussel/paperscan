@@ -481,15 +481,19 @@ static NSBitmapImageRep *page_bitmap(NSBitmapImageRep *rep)
     ASSIGN(image, rep);
 }
 
-- (NSData *)dataForFileType:(NSString *)extension region:(NSRect)region
+- (BOOL)crop:(NSRect)region
 {
-  NSBitmapImageRep *rep = image;
+  NSBitmapImageRep *rep = image ? cropped(image, region) : nil;
 
-  if (!image)
-    return nil;
-  if (!NSIsEmptyRect(region) && !(rep = cropped(image, region)))
-    return nil;
-  return encoded(rep, extension);
+  if (!rep)
+    return NO;
+  ASSIGN(image, rep);
+  return YES;
+}
+
+- (NSData *)dataForFileType:(NSString *)extension
+{
+  return image ? encoded(image, extension) : nil;
 }
 
 - (int)dpi
@@ -585,7 +589,7 @@ static long pnm_number(const unsigned char *p, NSUInteger len, NSUInteger *pos)
   return YES;
 }
 
-/* rotate, setImage: and setImageFromPNMData:error: replace the image,
+/* rotate, crop:, setImage: and setImageFromPNMData:error: replace the image,
    never change it in place, so scan stays as scanned. */
 - (BOOL)isModified
 {

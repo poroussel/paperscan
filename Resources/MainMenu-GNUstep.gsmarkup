@@ -17,8 +17,22 @@
       </menu>
 
       <menu title="Document">
-	<menuItem title="Save Image..." action="saveImage:" keyEquivalent="s"/>
+	<menuItem title="Scan..." action="showScannerPanel:" keyEquivalent="n"/>
+	<menuItem title="Open..." action="openDocument:" keyEquivalent="o"/>
+	<menuItem title="Save" action="saveDocument:" keyEquivalent="s"/>
+	<menuItem title="Save As..." action="saveDocumentAs:" keyEquivalent="S"/>
+	<menuItem title="Save To..." action="saveDocumentTo:"/>
+	<menuItem title="Revert to Saved" action="revertDocumentToSaved:"/>
+      </menu>
+
+      <menu title="Edit">
+	<menuItem title="Undo" action="undo:" keyEquivalent="z"/>
+	<menuItem title="Redo" action="redo:" keyEquivalent="Z"/>
+      </menu>
+
+      <menu title="Image">
 	<menuItem title="Rotate 90°" action="rotateImage:" keyEquivalent="r"/>
+	<menuItem title="Crop to Selection" action="cropImage:" keyEquivalent="k"/>
 	<menuItem title="Revert to Scan" action="revertToScan:"/>
       </menu>
 

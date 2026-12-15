@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!DOCTYPE gsmarkup>
+<gsmarkup>
+  <objects>
+    <!-- The title is the document's name, set by its window controller. -->
+    <window id="window" minWidth="300" minHeight="300">
+      <vbox>
+	<view instanceOf="NSProgressIndicator" id="progress" height="16" halign="expand" />
+
+	<image instanceOf="SelectionImageView" id="image" width="500" height="600" halign="expand" valign="expand" />
+      </vbox>
+    </window>
+  </objects>
+
+  <!-- outlets -->
+  <connectors>
+    <!-- GSMarkupWindowController takes the window over from the document. -->
+    <outlet source="#NSOwner" target="#window" key="window" />
+    <outlet source="#NSOwner" target="#image" key="imageView" />
+    <outlet source="#NSOwner" target="#progress" key="progress" />
+  </connectors>
+</gsmarkup>

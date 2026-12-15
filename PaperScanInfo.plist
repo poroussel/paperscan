@@ -13,4 +13,30 @@
     NSPrincipalClass = NSApplication;
     NSRole = Application;
     NSIcon = PaperScan.png;
+    NSTypes = (
+	{
+	    NSName = "PNG";
+	    NSHumanReadableName = "PNG";
+	    NSUnixExtensions = ( png );
+	    NSMIMETypes = ( "image/png" );
+	    NSRole = Editor;
+	    NSDocumentClass = PSDocument;
+	},
+	{
+	    NSName = "TIFF";
+	    NSHumanReadableName = "TIFF";
+	    NSUnixExtensions = ( tiff, tif );
+	    NSMIMETypes = ( "image/tiff" );
+	    NSRole = Editor;
+	    NSDocumentClass = PSDocument;
+	},
+	{
+	    NSName = "JPEG";
+	    NSHumanReadableName = "JPEG";
+	    NSUnixExtensions = ( jpg, jpeg );
+	    NSMIMETypes = ( "image/jpeg" );
+	    NSRole = Editor;
+	    NSDocumentClass = PSDocument;
+	}
+    );
 }

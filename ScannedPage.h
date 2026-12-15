@@ -59,11 +59,13 @@
 - (void)setImage:(NSBitmapImageRep *)rep;
 /* Turns the image 90 degrees clockwise. */
 - (void)rotate;
-/* The part of the image inside region (in pixels, origin at the
-   top-left; NSZeroRect for all of it) encoded for a file with the given
-   extension: JPEG for jpg/jpeg, LZW-compressed TIFF for tif/tiff,
-   otherwise PNG with its resolution recorded. */
-- (NSData *)dataForFileType:(NSString *)extension region:(NSRect)region;
+/* Keeps only the part of the image inside region (in pixels, origin at
+   the top-left). Returns NO if that part is empty. */
+- (BOOL)crop:(NSRect)region;
+/* The image encoded for a file with the given extension: JPEG for
+   jpg/jpeg, LZW-compressed TIFF for tif/tiff, otherwise PNG with its
+   resolution recorded. */
+- (NSData *)dataForFileType:(NSString *)extension;
 /* The resolution in dpi, or 0 if unknown. */
 - (int)dpi;
 /* The image as a binary PGM (gray) or PPM (RGB) file. */
@@ -73,9 +75,11 @@
 - (BOOL)setImageFromPNMData:(NSData *)data error:(NSString **)error;
 /* The image as scanned, or as read by initWithData:error:. */
 - (NSBitmapImageRep *)scan;
-/* YES if the image was rotated or replaced since it was scanned. */
+/* YES if the image was rotated, cropped or replaced since it was
+   scanned. */
 - (BOOL)isModified;
-/* Undoes the rotations and replacements: back to the image as scanned. */
+/* Undoes the rotations, crops and replacements: back to the image as
+   scanned. */
 - (void)revertToScan;
 @end
 

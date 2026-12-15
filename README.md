@@ -4,21 +4,24 @@ PaperScan is a small GNUstep scanner front-end built on SANE.
 
 ## Features
 
-- Lists the scanners SANE finds and lets you pick one
+- Lists the scanners SANE finds and lets you pick one, in a scanner panel
 - Scans the whole scanner bed in the chosen mode (gray, color, ...) and resolution
 - Adjusts brightness and contrast, when the scanner supports them
-- Shows the page while it is being scanned, with a progress bar, and can cancel the scan
-- Rotates the scanned image 90° clockwise
-- Cleans up the scanned image with [unpaper](https://github.com/unpaper/unpaper),
+- Opens each scan in its own window, shows the page while it is being
+  scanned, with a progress bar, and can cancel the scan
+- Opens PNG, TIFF and JPEG files, and saves pages in any of these formats,
+  keeping their resolution
+- Rotates the image 90° clockwise
+- Crops the image to a region dragged out on it (click or Escape to clear)
+- Cleans up the image with [unpaper](https://github.com/unpaper/unpaper),
   when it is installed: all its corrections at once, or only straightening,
   dark edge removal or speck removal
-- Reverts the image to the scan, undoing rotations and clean-ups
-- Saves the image as PNG, TIFF or JPEG, keeping its resolution, or only
-  a region dragged out on it (click or Escape to clear)
-- Offers to save the last scan before a new one replaces it
+- Undoes and redoes rotations, crops and clean-ups, and reverts the image
+  to the scan or to the saved file
+- Asks to save unsaved pages when they are closed or on quitting
 - Remembers the last mode, resolution, brightness and contrast used with each scanner model
 - Remembers the scanner last chosen and selects it again at startup
-- Remembers the window's size and position
+- Remembers where the scanner panel and the last page window were
 - Available in English, French, Spanish, Italian, German, Dutch and Portuguese
 
 ## Dependencies
