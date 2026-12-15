@@ -18,7 +18,8 @@
 /*
  * An 8-bit gray or RGB image filled in row by row during a scan, then,
  * once finished, the scanned image, which can be rotated and encoded for
- * saving. Not thread-safe: use it from one thread only.
+ * saving. A page can also be made finished from an image file. Not
+ * thread-safe: use it from one thread only.
  */
 @interface ScannedPage : NSObject
 {
@@ -33,6 +34,10 @@
 
 /* height is -1 when unknown; the page then grows with the rows added. */
 - (id)initWithWidth:(int)w height:(int)h channels:(int)c dpi:(int)d;
+/* A finished page holding the image in data, a PNG, TIFF, JPEG... file,
+   converted to 8-bit gray or RGB, with the resolution it records.
+   Returns nil and sets *error if it cannot be read. */
+- (id)initWithData:(NSData *)data error:(NSString **)error;
 /* Adds rows of 8-bit samples starting at row first. channel is -1, or
    for a three-pass scan the channel (0-2) the rows carry. */
 - (void)addRows:(NSData *)data first:(int)first channel:(int)channel;
@@ -47,8 +52,11 @@
 - (BOOL)finish:(NSString **)error;
 
 /* The methods below need a finished page. */
-/* The scanned image, nil until finished. */
+/* The image, nil until finished. */
 - (NSBitmapImageRep *)image;
+/* Replaces the image with rep, an 8-bit meshed gray or RGB bitmap
+   such as an earlier image, to undo a change. */
+- (void)setImage:(NSBitmapImageRep *)rep;
 /* Turns the image 90 degrees clockwise. */
 - (void)rotate;
 /* The part of the image inside region (in pixels, origin at the
@@ -63,6 +71,8 @@
 /* Replaces the image with an 8-bit binary PGM or PPM file, keeping the
    resolution. Returns NO and sets *error if the data cannot be read. */
 - (BOOL)setImageFromPNMData:(NSData *)data error:(NSString **)error;
+/* The image as scanned, or as read by initWithData:error:. */
+- (NSBitmapImageRep *)scan;
 /* YES if the image was rotated or replaced since it was scanned. */
 - (BOOL)isModified;
 /* Undoes the rotations and replacements: back to the image as scanned. */

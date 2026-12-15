@@ -163,6 +163,110 @@ static NSData *encoded(NSBitmapImageRep *rep, NSString *extension)
 		      (int)([rep pixelsWide] * 72.0 / [rep size].width + 0.5));
 }
 
+/* YES for the color spaces of gray bitmaps. */
+static BOOL is_gray(NSString *space)
+{
+  return [space isEqualToString:NSCalibratedWhiteColorSpace]
+    || [space isEqualToString:NSDeviceWhiteColorSpace]
+    || [space isEqualToString:NSCalibratedBlackColorSpace]
+    || [space isEqualToString:NSDeviceBlackColorSpace];
+}
+
+/*
+ * Returns rep as an 8-bit meshed gray or RGB bitmap without alpha, the
+ * only kind a page holds, keeping its size: samples of other depths are
+ * scaled, "black" gray is inverted and transparent pixels are laid on
+ * white. Other color spaces (CMYK...) go through NSColor.
+ */
+static NSBitmapImageRep *page_bitmap(NSBitmapImageRep *rep)
+{
+  NSInteger w = [rep pixelsWide], h = [rep pixelsHigh];
+  NSInteger spp = [rep samplesPerPixel], bps = [rep bitsPerSample];
+  NSString *space = [rep colorSpaceName];
+  BOOL gray = is_gray(space);
+  BOOL rgb = [space isEqualToString:NSCalibratedRGBColorSpace]
+    || [space isEqualToString:NSDeviceRGBColorSpace];
+  BOOL black = [space isEqualToString:NSCalibratedBlackColorSpace]
+    || [space isEqualToString:NSDeviceBlackColorSpace];
+  BOOL alpha = [rep hasAlpha];
+  int channels = gray ? 1 : 3;
+  NSInteger colors = spp - (alpha ? 1 : 0);
+  /* Where the alpha sample is, depending on the bitmap format. */
+  NSInteger alphaIndex = ([rep bitmapFormat] & NSAlphaFirstBitmapFormat) ? 0 : colors;
+  NSInteger first = alphaIndex == 0 && alpha ? 1 : 0;
+  double maxval = bps > 0 && bps < 32 ? (double)((1UL << bps) - 1) : 0;
+  /* Premultiplied samples already hold the color times alpha. */
+  BOOL premultiplied = alpha
+    && !([rep bitmapFormat] & NSAlphaNonpremultipliedBitmapFormat);
+  NSBitmapImageRep *out;
+  unsigned char *dst;
+  NSUInteger pixel[5];
+  NSInteger x, y, c;
+
+  if (w <= 0 || h <= 0)
+    return nil;
+  /* Already right: share it. */
+  if (bps == 8 && !alpha && ![rep isPlanar] && !black
+      && ((gray && spp == 1) || (rgb && spp == 3))
+      && [rep bytesPerRow] == w * spp)
+    return rep;
+  out = [[NSBitmapImageRep alloc]
+	  initWithBitmapDataPlanes:NULL
+			pixelsWide:w
+			pixelsHigh:h
+		     bitsPerSample:8
+		   samplesPerPixel:channels
+			  hasAlpha:NO
+			  isPlanar:NO
+		    colorSpaceName:(gray ? NSDeviceWhiteColorSpace
+				    : NSDeviceRGBColorSpace)
+		       bytesPerRow:w * channels
+		      bitsPerPixel:8 * channels];
+  AUTORELEASE(out);
+  [out setSize:[rep size]];
+  dst = [out bitmapData];
+  for (y = 0; y < h; y++)
+    for (x = 0; x < w; x++, dst += channels) {
+      double v[3], a = 1;
+      BOOL times_alpha = NO;
+
+      if ((gray && colors == 1) || (rgb && colors == 3)) {
+	if (maxval <= 0 || spp > 5)
+	  return nil;
+	[rep getPixel:pixel atX:x y:y];
+	for (c = 0; c < channels; c++)
+	  v[c] = pixel[first + c] / maxval;
+	if (black)
+	  v[0] = 1 - v[0];
+	if (alpha)
+	  a = pixel[alphaIndex] / maxval;
+	times_alpha = premultiplied;
+      } else {
+	NSColor *color = [[rep colorAtX:x y:y]
+			   colorUsingColorSpaceName:(gray ? NSCalibratedWhiteColorSpace
+						     : NSCalibratedRGBColorSpace)];
+
+	if (!color)
+	  return nil;
+	if (gray) {
+	  v[0] = [color whiteComponent];
+	} else {
+	  v[0] = [color redComponent];
+	  v[1] = [color greenComponent];
+	  v[2] = [color blueComponent];
+	}
+	a = [color alphaComponent];
+      }
+      /* Laid on white. */
+      for (c = 0; c < channels; c++) {
+	double s = (times_alpha ? v[c] : v[c] * a) + 1 - a;
+
+	dst[c] = (unsigned char)(MAX(0, MIN(1, s)) * 255 + 0.5);
+      }
+    }
+  return out;
+}
+
 @interface ScannedPage (Private)
 - (NSBitmapImageRep *)_assembledImage:(NSString **)error;
 - (void)_grow:(int)n;
@@ -186,6 +290,36 @@ static NSData *encoded(NSBitmapImageRep *rep, NSString *extension)
       [self _grow:height];
       [self _makePreview:height];
     }
+  }
+  return self;
+}
+
+- (id)initWithData:(NSData *)data error:(NSString **)error
+{
+  NSBitmapImageRep *rep = nil;
+  double d;
+
+  if ((self = [super init])) {
+    NS_DURING
+      rep = page_bitmap([NSBitmapImageRep imageRepWithData:data]);
+    NS_HANDLER
+      rep = nil;
+    NS_ENDHANDLER
+    if (!rep) {
+      *error = NSLocalizedString(@"Unsupported image format", nil);
+      DESTROY(self);
+      return nil;
+    }
+    width = [rep pixelsWide];
+    height = [rep pixelsHigh];
+    channels = [rep samplesPerPixel];
+    /* A file without a resolution gets 72 dpi, its pixel size. */
+    d = [rep size].width > 0 ? width * 72.0 / [rep size].width : 0;
+    dpi = (int)(d + 0.5);
+    if (dpi == 72)
+      dpi = 0;
+    ASSIGN(image, rep);
+    ASSIGN(scan, rep);
   }
   return self;
 }
@@ -333,6 +467,12 @@ static NSData *encoded(NSBitmapImageRep *rep, NSString *extension)
   return image;
 }
 
+- (void)setImage:(NSBitmapImageRep *)rep
+{
+  if (image && rep)
+    ASSIGN(image, rep);
+}
+
 - (void)rotate
 {
   NSBitmapImageRep *rep = image ? rotated_clockwise(image) : nil;
@@ -445,11 +585,16 @@ static long pnm_number(const unsigned char *p, NSUInteger len, NSUInteger *pos)
   return YES;
 }
 
-/* rotate and setImageFromPNMData:error: replace the image, never
-   change it in place, so scan stays as scanned. */
+/* rotate, setImage: and setImageFromPNMData:error: replace the image,
+   never change it in place, so scan stays as scanned. */
 - (BOOL)isModified
 {
   return image != scan;
+}
+
+- (NSBitmapImageRep *)scan
+{
+  return scan;
 }
 
 - (void)revertToScan
