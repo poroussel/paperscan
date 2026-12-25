@@ -1,4 +1,4 @@
-version 0.7 (unreleased)
+version 0.7 (2026/12/25)
 	* Make PaperScan document based. The scanner settings and the Scan
 	  button move to a scanner panel (Document > Scan...), and each scan
 	  opens in its own window, which closes if the scan is cancelled or
