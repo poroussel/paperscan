@@ -22,6 +22,7 @@
 "Unpaper did not finish" = "Unpaper is niet voltooid";
 "Unsupported image format" = "Niet-ondersteunde afbeeldingsindeling";
 "Some pages of the file cannot be read" = "Sommige pagina's van het bestand kunnen niet worden gelezen";
+"Only TIFF files can hold several pages" = "Alleen TIFF-bestanden kunnen meerdere pagina's bevatten";
 "Scan %d" = "Scan %d";
 "Rotate" = "Draaien";
 "Crop" = "Bijsnijden";

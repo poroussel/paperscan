@@ -8,6 +8,15 @@
 	<view instanceOf="NSProgressIndicator" id="progress" height="16" halign="expand" />
 
 	<image instanceOf="SelectionImageView" id="image" width="500" height="600" halign="expand" valign="expand" />
+
+	<!-- Taken out of the box when there is only one page. -->
+	<hbox id="pageBar" halign="center">
+	  <button id="previous" title="◀" action="previousPage:" target="#NSOwner" />
+	  <!-- Not selectable: its field editor would clear the undo manager
+	       of the document each time the text changes. -->
+	  <label id="pageLabel" selectable="no" width="80" textAlignment="center">1 / 1</label>
+	  <button id="next" title="▶" action="nextPage:" target="#NSOwner" />
+	</hbox>
       </vbox>
     </window>
   </objects>
@@ -19,5 +28,9 @@
     <outlet source="#NSOwner" target="#image" key="imageView" />
     <outlet source="#NSOwner" target="#progress" key="progress" />
     <outlet source="#NSOwner" target="#box" key="box" />
+    <outlet source="#NSOwner" target="#pageBar" key="pageBar" />
+    <outlet source="#NSOwner" target="#previous" key="previousButton" />
+    <outlet source="#NSOwner" target="#next" key="nextButton" />
+    <outlet source="#NSOwner" target="#pageLabel" key="pageLabel" />
   </connectors>
 </gsmarkup>

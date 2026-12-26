@@ -7,7 +7,7 @@
  *
  * Created: 2026-12-15 by philou
  *
- * A document: one page, scanned or read from an image file
+ * A document: pages, scanned or read from an image file
  */
 
 #import "PSDocument.h"
@@ -90,6 +90,13 @@ static NSString * const PSDocumentFrameName = @"Document";
 
 @implementation PSDocument
 
+- (id)init
+{
+  if ((self = [super init]))
+    pages = [NSMutableArray new];
+  return self;
+}
+
 + (NSString *)unpaperPath
 {
   static NSString *unpaperPath = nil;
@@ -114,7 +121,9 @@ static NSString * const PSDocumentFrameName = @"Document";
 {
   [[NSNotificationCenter defaultCenter] removeObserver:self];
   [self _stopUnpaper];
+  [pages release];
   [page release];
+  [pageBar release];
   [scanner release];
   [previewImage release];
   [super dealloc];
@@ -158,6 +167,8 @@ static NSString * const PSDocumentFrameName = @"Document";
   /* The box took the image's initial size as its smallest one, which
      would cut off what is in a smaller window. */
   [box setMinimumSize:NSMakeSize(100, 100) forView:imageView];
+  /* It comes and goes in the box. */
+  [pageBar retain];
   [progress setIndeterminate:NO];
   [progress setMinValue:0];
   [progress setMaxValue:1];
@@ -179,6 +190,29 @@ static NSString * const PSDocumentFrameName = @"Document";
   return [super displayName];
 }
 
+/* Shows which page is shown, unless there is only one. */
+- (void)_updatePageBar
+{
+  NSUInteger count = [pages count], index;
+
+  if (count > 1 && ![pageBar superview]) {
+    /* The box takes its size as the smallest it can have. */
+    [(id)pageBar sizeToFitContent];
+    [box addView:pageBar];
+    [box setHorizontalAlignment:GSAutoLayoutAlignCenter forView:pageBar];
+  } else if (count <= 1 && [pageBar superview]) {
+    [box removeView:pageBar];
+  }
+  if (count <= 1)
+    return;
+  index = [pages indexOfObjectIdenticalTo:page];
+  [pageLabel setStringValue:[NSString stringWithFormat:@"%lu / %lu",
+				      (unsigned long)index + 1,
+				      (unsigned long)count]];
+  [previousButton setEnabled:index > 0];
+  [nextButton setEnabled:index + 1 < count];
+}
+
 /* Shows the page, or nothing before it is scanned. */
 - (void)_showPage
 {
@@ -191,6 +225,31 @@ static NSString * const PSDocumentFrameName = @"Document";
   }
   [imageView setImage:img];
   [imageView setAllowsSelection:(rep != nil)];
+  [self _updatePageBar];
+}
+
+/* Makes aPage, one of the pages, the one shown, without a selection. */
+- (void)_goToPage:(ScannedPage *)aPage
+{
+  ASSIGN(page, aPage);
+  [imageView setSelection:NSZeroRect];
+  [self _showPage];
+}
+
+- (void)nextPage:(id)sender
+{
+  NSUInteger index = [pages indexOfObjectIdenticalTo:page];
+
+  if (page && index + 1 < [pages count])
+    [self _goToPage:[pages objectAtIndex:index + 1]];
+}
+
+- (void)previousPage:(id)sender
+{
+  NSUInteger index = [pages indexOfObjectIdenticalTo:page];
+
+  if (page && index > 0)
+    [self _goToPage:[pages objectAtIndex:index - 1]];
 }
 
 - (BOOL)isBusy
@@ -208,6 +267,7 @@ static NSString * const PSDocumentFrameName = @"Document";
 {
   NSString *message = nil;
   NSArray *newPages = [ScannedPage pagesWithData:data error:&message];
+  NSUInteger index = page ? [pages indexOfObjectIdenticalTo:page] : 0;
 
   if (!newPages) {
     if (error)
@@ -219,24 +279,98 @@ static NSString * const PSDocumentFrameName = @"Document";
   }
   /* Reverting to the saved file: unpaper would replace it. */
   [self _stopUnpaper];
-  ASSIGN(page, [newPages objectAtIndex:0]);
-  [imageView setSelection:NSZeroRect];
-  [self _showPage];
+  [pages setArray:newPages];
+  [self _goToPage:[pages objectAtIndex:MIN(index, [pages count] - 1)]];
   return YES;
+}
+
+/* YES if a file of this type can hold several pages. */
+- (BOOL)_typeHoldsPages:(NSString *)type
+{
+  return [[[NSDocumentController sharedDocumentController]
+	    fileExtensionsFromType:type] containsObject:@"tiff"];
+}
+
+/* Several pages are only offered the types that keep them all. */
+- (NSArray *)writableTypesForSaveOperation:(NSSaveOperationType)op
+{
+  NSEnumerator *e = [[super writableTypesForSaveOperation:op] objectEnumerator];
+  NSMutableArray *types = [NSMutableArray array];
+  NSString *type;
+
+  while ((type = [e nextObject]))
+    if ([pages count] <= 1 || [self _typeHoldsPages:type])
+      [types addObject:type];
+  return types;
+}
+
+/* YES if saving the document as the type it has would lose pages. */
+- (BOOL)_needsOtherType
+{
+  return [pages count] > 1 && ![self _typeHoldsPages:[self fileType]];
+}
+
+/* Save asks for another file rather than fail: GNUstep moves the old one
+   away before it asks for the data, and would not put it back. */
+- (void)saveDocumentWithDelegate:(id)delegate
+		 didSaveSelector:(SEL)didSaveSelector
+		     contextInfo:(void *)contextInfo
+{
+  if ([self _needsOtherType])
+    [self runModalSavePanelForSaveOperation:NSSaveAsOperation
+				   delegate:delegate
+			    didSaveSelector:didSaveSelector
+				contextInfo:contextInfo];
+  else
+    [super saveDocumentWithDelegate:delegate
+		    didSaveSelector:didSaveSelector
+			contextInfo:contextInfo];
+}
+
+/* The save panel starts with the document's type, so give it one that is
+   offered, until the document is saved in another file. */
+- (void)runModalSavePanelForSaveOperation:(NSSaveOperationType)op
+				 delegate:(id)delegate
+			  didSaveSelector:(SEL)didSaveSelector
+			      contextInfo:(void *)contextInfo
+{
+  NSString *type = nil, *file = RETAIN([self fileName]);
+
+  /* The delegate may close the document once it is saved. */
+  RETAIN(self);
+  if ([self _needsOtherType]) {
+    type = RETAIN([self fileType]);
+    [self setFileType:[[self writableTypesForSaveOperation:op] objectAtIndex:0]];
+  }
+  [super runModalSavePanelForSaveOperation:op
+				  delegate:delegate
+			   didSaveSelector:didSaveSelector
+			       contextInfo:contextInfo];
+  if (type && (file == [self fileName] || [file isEqual:[self fileName]]))
+    [self setFileType:type];
+  RELEASE(type);
+  RELEASE(file);
+  RELEASE(self);
 }
 
 - (NSData *)dataOfType:(NSString *)type error:(NSError **)error
 {
   NSArray *exts = [[NSDocumentController sharedDocumentController]
 		    fileExtensionsFromType:type];
-  NSData *data = [page dataForFileType:[exts count] ? [exts objectAtIndex:0]
-					  : @"png"];
+  NSString *message = NSLocalizedString(@"Unable to encode the image", nil);
+  NSData *data = nil;
 
+  if ([pages count] <= 1)
+    data = [page dataForFileType:[exts count] ? [exts objectAtIndex:0]
+				 : @"png"];
+  else if ([self _typeHoldsPages:type])
+    data = [ScannedPage TIFFDataWithPages:pages];
+  else   /* a TIFF file named .png, say */
+    message = NSLocalizedString(@"Only TIFF files can hold several pages", nil);
   if (!data && error)
     *error = [NSError errorWithDomain:NSCocoaErrorDomain
 				 code:NSFileWriteUnknownError
-			     userInfo:[NSDictionary dictionaryWithObject:
-						      NSLocalizedString(@"Unable to encode the image", nil)
+			     userInfo:[NSDictionary dictionaryWithObject:message
 								  forKey:NSLocalizedDescriptionKey]];
   return data;
 }
@@ -284,7 +418,7 @@ static NSString * const PSDocumentFrameName = @"Document";
       != NSOKButton)
     return;
   file = [savePanel filename];
-  data = pdf_with_pages([NSArray arrayWithObject:page]);
+  data = pdf_with_pages(pages);
   if (!data)
     error = NSLocalizedString(@"Unable to encode the image", nil);
   else if (![data writeToFile:file atomically:YES])
@@ -400,8 +534,8 @@ static NSString * const PSDocumentFrameName = @"Document";
   /* A page that arrived before a cancel took effect is kept, even if
      the window was closed meanwhile: it can be closed again. */
   if (scanned) {
-    ASSIGN(page, scanned);
-    [self _showPage];
+    [pages addObject:scanned];
+    [self _goToPage:scanned];
     [self updateChangeCount:NSChangeDone];
     return;
   }
@@ -417,12 +551,16 @@ static NSString * const PSDocumentFrameName = @"Document";
  * Changing the image, undoably
  */
 
-/* What an undo restores: the image and the selection on it. */
-- (NSDictionary *)_state
+/* What an undo restores: the image of aPage and the selection on it,
+   which only the page shown has. */
+- (NSDictionary *)_stateOfPage:(ScannedPage *)aPage
 {
+  NSRect sel = aPage == page ? [imageView selection] : NSZeroRect;
+
   return [NSDictionary dictionaryWithObjectsAndKeys:
-			 [page image], @"image",
-		       [NSValue valueWithRect:[imageView selection]], @"selection",
+			 aPage, @"page",
+		       [aPage image], @"image",
+		       [NSValue valueWithRect:sel], @"selection",
 		       nil];
 }
 
@@ -437,18 +575,20 @@ static NSString * const PSDocumentFrameName = @"Document";
   [um setActionName:name];
 }
 
-/* Undoes or redoes a change, registering the opposite one. */
+/* Undoes or redoes a change, registering the opposite one, and shows
+   the page it was made on. */
 - (void)_restoreState:(NSDictionary *)state
 {
   NSUndoManager *um = [self undoManager];
+  ScannedPage *changed = [state objectForKey:@"page"];
 
   /* Its result would replace the image restored. */
   [self _stopUnpaper];
   [um registerUndoWithTarget:self
 		    selector:@selector(_restoreState:)
-		      object:[self _state]];
-  [page setImage:[state objectForKey:@"image"]];
-  [self _showPage];
+		      object:[self _stateOfPage:changed]];
+  [changed setImage:[state objectForKey:@"image"]];
+  [self _goToPage:changed];
   [imageView setSelection:[[state objectForKey:@"selection"] rectValue]];
 }
 
@@ -460,7 +600,7 @@ static NSString * const PSDocumentFrameName = @"Document";
 
   if (!page || [self isBusy])
     return;
-  state = [self _state];
+  state = [self _stateOfPage:page];
   oldHeight = [[page image] pixelsHigh];
   [page rotate];
   [self _registerUndo:state name:NSLocalizedString(@"Rotate", nil)];
@@ -479,7 +619,7 @@ static NSString * const PSDocumentFrameName = @"Document";
 
   if (!page || [self isBusy] || NSIsEmptyRect(sel))
     return;
-  state = [self _state];
+  state = [self _stateOfPage:page];
   if (![page crop:sel])
     return;
   [self _registerUndo:state name:NSLocalizedString(@"Crop", nil)];
@@ -493,7 +633,7 @@ static NSString * const PSDocumentFrameName = @"Document";
 
   if (![page isModified] || [self isBusy])
     return;
-  state = [self _state];
+  state = [self _stateOfPage:page];
   [page revertToScan];
   [self _registerUndo:state name:NSLocalizedString(@"Revert to Scan", nil)];
   /* The selection was made on the rotated or corrected image. */
@@ -527,6 +667,7 @@ static NSString * const PSDocumentFrameName = @"Document";
     [unpaperTask waitUntilExit];
   }
   DESTROY(unpaperTask);
+  DESTROY(unpaperPage);
   [self _removeUnpaperDir];
   [progress stopAnimation:self];
   [progress setIndeterminate:NO];
@@ -551,13 +692,14 @@ static NSString * const PSDocumentFrameName = @"Document";
 }
 
 /* The extension of the PNM files unpaper reads and writes. */
-- (NSString *)_unpaperExtension
+- (NSString *)_unpaperExtension:(ScannedPage *)aPage
 {
-  return [[page image] samplesPerPixel] == 1 ? @"pgm" : @"ppm";
+  return [[aPage image] samplesPerPixel] == 1 ? @"pgm" : @"ppm";
 }
 
-/* Runs unpaper on the page with the options of correction c. The result
-   replaces the page in unpaperFinished:. */
+/* Runs unpaper on the page shown with the options of correction c. The
+   result replaces its image in unpaperFinished:, even if another page
+   is shown by then. */
 - (void)_unpaper:(PSUnpaperCorrection)c
 {
   NSFileManager *fm = [NSFileManager defaultManager];
@@ -579,7 +721,7 @@ static NSString * const PSDocumentFrameName = @"Document";
 		       stringByAppendingPathComponent:dir]);
   /* Name the files after their type: FFmpeg, which unpaper 7 reads and
      writes them with, goes by the extension. */
-  ext = [self _unpaperExtension];
+  ext = [self _unpaperExtension:page];
   input = [unpaperDir stringByAppendingPathComponent:
 			[@"input" stringByAppendingPathExtension:ext]];
   output = [unpaperDir stringByAppendingPathComponent:
@@ -632,6 +774,7 @@ static NSString * const PSDocumentFrameName = @"Document";
     return;
   }
   unpaperTask = task;
+  ASSIGN(unpaperPage, page);
   unpaperCorrection = c;
   [progress setIndeterminate:YES];
   [progress startAnimation:self];
@@ -639,7 +782,7 @@ static NSString * const PSDocumentFrameName = @"Document";
 
 - (void)unpaperFinished:(NSNotification *)not
 {
-  NSDictionary *state = [self _state];
+  NSDictionary *state = [self _stateOfPage:unpaperPage];
   NSString *output, *error = nil;
   NSData *data;
   BOOL ok = NO;
@@ -651,12 +794,12 @@ static NSString * const PSDocumentFrameName = @"Document";
   if ([unpaperTask terminationStatus] == 0) {
     output = [unpaperDir stringByAppendingPathComponent:
 			   [@"output" stringByAppendingPathExtension:
-				[self _unpaperExtension]]];
+				[self _unpaperExtension:unpaperPage]]];
     data = [NSData dataWithContentsOfFile:output];
     if (!data)
       error = NSLocalizedString(@"Unpaper produced no image", nil);
     else
-      ok = [page setImageFromPNMData:data error:&error];
+      ok = [unpaperPage setImageFromPNMData:data error:&error];
   } else {
     error = [self _unpaperErrors];
   }
@@ -665,11 +808,13 @@ static NSString * const PSDocumentFrameName = @"Document";
   [progress setDoubleValue:0];
   if (ok) {
     [self _registerUndo:state name:unpaper_name(unpaperCorrection)];
-    /* The corrected image can be another size, its content moved. */
-    [imageView setSelection:NSZeroRect];
-    [self _showPage];
+    /* The corrected image can be another size, its content moved: show
+       it without the selection. */
+    if (page == unpaperPage)
+      [self _goToPage:page];
   }
   DESTROY(unpaperTask);
+  DESTROY(unpaperPage);
   [self _removeUnpaperDir];
   if (!ok)
     NSRunAlertPanel(NSLocalizedString(@"Unpaper failed", nil), @"%@",
@@ -716,6 +861,10 @@ static NSString * const PSDocumentFrameName = @"Document";
     return page && !scanner;
   if (sel_isEqual(action, @selector(revertDocumentToSaved:)))
     return ![self isBusy] && [super validateMenuItem:item];
+  if (sel_isEqual(action, @selector(nextPage:)))
+    return page && page != [pages lastObject];
+  if (sel_isEqual(action, @selector(previousPage:)))
+    return page && page != [pages objectAtIndex:0];
   if (sel_isEqual(action, @selector(revertToScan:)))
     return [page isModified] && ![self isBusy];
   if (sel_isEqual(action, @selector(cropImage:)))

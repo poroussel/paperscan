@@ -22,6 +22,7 @@
 "Unpaper did not finish" = "Unpaper non è terminato";
 "Unsupported image format" = "Formato immagine non supportato";
 "Some pages of the file cannot be read" = "Impossibile leggere alcune pagine del file";
+"Only TIFF files can hold several pages" = "Solo i file TIFF possono contenere più pagine";
 "Scan %d" = "Scansione %d";
 "Rotate" = "Ruota";
 "Crop" = "Ritaglia";

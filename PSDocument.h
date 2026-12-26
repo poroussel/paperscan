@@ -7,7 +7,7 @@
  *
  * Created: 2026-12-15 by philou
  *
- * A document: one page, scanned or read from an image file
+ * A document: pages, scanned or read from an image file
  */
 
 #ifndef _PSDOCUMENT_H
@@ -20,24 +20,32 @@
 #import "SelectionImageView.h"
 
 /*
- * A page in its own window (Document.gsmarkup). It is either read from
- * a PNG, TIFF or JPEG file, or made empty by the scanner panel and
- * filled by scanWithScanner:, closing itself if the scan fails or is
- * cancelled. Rotating, cropping, unpaper and Revert to Scan replace the
- * page's image and can be undone.
+ * Pages in a window (Document.gsmarkup) showing one at a time. They are
+ * either read from a PNG, TIFF or JPEG file, several from a TIFF file
+ * only, or the document is made empty by the scanner panel and filled by
+ * scanWithScanner:, closing itself if the scan fails or is cancelled.
+ * Rotating, cropping, unpaper and Revert to Scan replace the image of
+ * the page shown and can be undone.
  */
 @interface PSDocument : GSMarkupDocument
 {
   IBOutlet SelectionImageView *imageView;
   IBOutlet NSProgressIndicator *progress;
-  IBOutlet GSAutoLayoutVBox *box;
 
-  ScannedPage *page;          /* nil until scanned or read */
+  IBOutlet GSAutoLayoutVBox *box;
+  IBOutlet NSView *pageBar;   /* in box only when there are several pages */
+  IBOutlet NSButton *previousButton;
+  IBOutlet NSButton *nextButton;
+  IBOutlet NSTextField *pageLabel;
+
+  NSMutableArray *pages;      /* empty until scanned or read */
+  ScannedPage *page;          /* the one shown, or nil */
   Scanner *scanner;           /* non-nil while scanning into this page */
   NSImage *previewImage;      /* the scan being filled in */
   BOOL closeAfterScan;        /* closed while scanning: close once over */
   int scanNumber;             /* for the name of an unsaved scan */
   NSTask *unpaperTask;        /* non-nil while unpaper runs */
+  ScannedPage *unpaperPage;   /* the page it works on */
   NSString *unpaperDir;       /* its temporary files */
   int unpaperCorrection;      /* what it does, for the Undo menu */
 }
@@ -49,11 +57,13 @@
 
 /* Scans a page into this empty document with the scanner's settings. */
 - (void)scanWithScanner:(Scanner *)aScanner;
-/* YES while a scan or unpaper runs on this page. */
+/* YES while a scan or unpaper runs on this document. */
 - (BOOL)isBusy;
 
-/* Saves a PDF copy of the page; the document itself stays unsaved. */
+/* Saves a PDF copy of the pages; the document itself stays unsaved. */
 - (void)exportAsPDF:(id)sender;
+- (void)nextPage:(id)sender;
+- (void)previousPage:(id)sender;
 - (void)rotateImage:(id)sender;
 - (void)cropImage:(id)sender;
 - (void)revertToScan:(id)sender;

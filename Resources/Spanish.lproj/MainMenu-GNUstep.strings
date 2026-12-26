@@ -17,6 +17,9 @@
 "Rotate 90°" = "Girar 90°";
 "Crop to Selection" = "Recortar a la selección";
 "Revert to Scan" = "Volver al escaneo";
+"Page" = "Página";
+"Next Page" = "Página siguiente";
+"Previous Page" = "Página anterior";
 "Unpaper" = "Unpaper";
 "Clean Up" = "Limpiar";
 "Straighten" = "Enderezar";

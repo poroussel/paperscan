@@ -54,6 +54,11 @@
 	<menuItem title="Revert to Scan" action="revertToScan:"/>
       </menu>
 
+      <menu title="Page">
+	<menuItem title="Next Page" action="nextPage:"/>
+	<menuItem title="Previous Page" action="previousPage:"/>
+      </menu>
+
       <menu title="Unpaper">
 	<menuItem title="Clean Up" action="unpaperCleanUp:"/>
 	<menuItem title="Straighten" action="unpaperStraighten:"/>

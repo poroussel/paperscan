@@ -11,7 +11,8 @@ PaperScan is a small GNUstep scanner front-end built on SANE.
   scanned, with a progress bar, and can cancel the scan
 - Opens PNG, TIFF and JPEG files, and saves pages in any of these formats,
   keeping their resolution
-- Exports the page as a PDF file of the same paper size
+- Exports the pages as a PDF file of the same paper size
+- Opens and saves TIFF files with several pages, shown one at a time
 - Rotates the image 90° clockwise
 - Crops the image to a region dragged out on it (click or Escape to clear)
 - Cleans up the image with [unpaper](https://github.com/unpaper/unpaper),

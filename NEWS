@@ -1,5 +1,9 @@
 version 0.8 (unreleased)
-	* Export the page as a PDF file of the same paper size (Document >
+	* Open and save TIFF files with several pages. Arrows below the page
+	  and a new Page menu go from one to the other. Such files used to
+	  lose all their pages but the first when saved. A file with a page
+	  that cannot be read is refused
+	* Export the pages as a PDF file of the same paper size (Document >
 	  Export as PDF...). Black and white pages are stored losslessly,
 	  others as JPEG. Building now needs zlib
 	* Shrink the image with its window instead of cutting it off
