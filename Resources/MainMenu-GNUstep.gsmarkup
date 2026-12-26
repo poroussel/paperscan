@@ -22,7 +22,7 @@
 	<menuItem title="Save" action="saveDocument:" keyEquivalent="s"/>
 	<menuItem title="Save As..." action="saveDocumentAs:" keyEquivalent="S"/>
 	<menuItem title="Save To..." action="saveDocumentTo:"/>
-	<menuItem title="Export as PDF..." action="exportAsPDF:"/>
+	<menuItem title="Export as PDF..." action="exportAsPDF:" keyEquivalent="e"/>
 	<menuItem title="Revert to Saved" action="revertDocumentToSaved:"/>
       </menu>
 
@@ -37,9 +37,10 @@
 	<menuItem title="Revert to Scan" action="revertToScan:"/>
       </menu>
 
+      <!-- The keys are Page Down and Page Up. -->
       <menu title="Page">
-	<menuItem title="Next Page" action="nextPage:"/>
-	<menuItem title="Previous Page" action="previousPage:"/>
+	<menuItem title="Next Page" action="nextPage:" keyEquivalent="&#xF72D;"/>
+	<menuItem title="Previous Page" action="previousPage:" keyEquivalent="&#xF72C;"/>
       </menu>
 
       <menu title="Unpaper">

@@ -30,7 +30,7 @@
 	<menuItem title="Close" action="performClose:" key="w"/>
 	<menuItem title="Save" action="saveDocument:" key="s"/>
 	<menuItem title="Save As..." action="saveDocumentAs:" key="S"/>
-	<menuItem title="Export as PDF..." action="exportAsPDF:"/>
+	<menuItem title="Export as PDF..." action="exportAsPDF:" key="e"/>
 	<menuItem title="Revert to Saved" action="revertDocumentToSaved:"/>
 	<menuSeparator/>
 	<menuItem title="Page Setup..." action="runPageLayout:" key="P"/>
@@ -54,9 +54,10 @@
 	<menuItem title="Revert to Scan" action="revertToScan:"/>
       </menu>
 
+      <!-- The keys are Page Down and Page Up. -->
       <menu title="Page">
-	<menuItem title="Next Page" action="nextPage:"/>
-	<menuItem title="Previous Page" action="previousPage:"/>
+	<menuItem title="Next Page" action="nextPage:" key="&#xF72D;"/>
+	<menuItem title="Previous Page" action="previousPage:" key="&#xF72C;"/>
       </menu>
 
       <menu title="Unpaper">

@@ -6,6 +6,8 @@ version 0.8 (unreleased)
 	* Export the pages as a PDF file of the same paper size (Document >
 	  Export as PDF...). Black and white pages are stored losslessly,
 	  others as JPEG. Building now needs zlib
+	* Add keyboard shortcuts : Page Down and Page Up for the next and
+	  previous pages, e to export as PDF
 	* Shrink the image with its window instead of cutting it off
 
 version 0.7 (2026/12/25)
