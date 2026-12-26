@@ -1,4 +1,4 @@
-version 0.8 (unreleased)
+version 0.8 (2026/12/26)
 	* Add an Add page button to the scanner panel, which scans another
 	  page into the frontmost document. If that scan fails or is
 	  cancelled the document stays as it was
