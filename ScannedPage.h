@@ -34,10 +34,14 @@
 
 /* height is -1 when unknown; the page then grows with the rows added. */
 - (id)initWithWidth:(int)w height:(int)h channels:(int)c dpi:(int)d;
-/* A finished page holding the image in data, a PNG, TIFF, JPEG... file,
-   converted to 8-bit gray or RGB, with the resolution it records.
-   Returns nil and sets *error if it cannot be read. */
-- (id)initWithData:(NSData *)data error:(NSString **)error;
+/* The finished pages in data, a PNG, TIFF, JPEG... file: one, or as many
+   as a TIFF file has, without its thumbnails. They are converted to
+   8-bit gray or RGB, with the resolution the file records. Returns nil
+   and sets *error if any of them cannot be read. */
++ (NSArray *)pagesWithData:(NSData *)data error:(NSString **)error;
+/* The images of finished pages as one LZW-compressed TIFF file, or nil
+   if they cannot be encoded. */
++ (NSData *)TIFFDataWithPages:(NSArray *)pages;
 /* Adds rows of 8-bit samples starting at row first. channel is -1, or
    for a three-pass scan the channel (0-2) the rows carry. */
 - (void)addRows:(NSData *)data first:(int)first channel:(int)channel;
@@ -73,7 +77,7 @@
 /* Replaces the image with an 8-bit binary PGM or PPM file, keeping the
    resolution. Returns NO and sets *error if the data cannot be read. */
 - (BOOL)setImageFromPNMData:(NSData *)data error:(NSString **)error;
-/* The image as scanned, or as read by initWithData:error:. */
+/* The image as scanned, or as read by pagesWithData:error:. */
 - (NSBitmapImageRep *)scan;
 /* YES if the image was rotated, cropped or replaced since it was
    scanned. */

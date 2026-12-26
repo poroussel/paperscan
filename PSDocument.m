@@ -207,10 +207,9 @@ static NSString * const PSDocumentFrameName = @"Document";
 	       error:(NSError **)error
 {
   NSString *message = nil;
-  ScannedPage *newPage = AUTORELEASE([[ScannedPage alloc] initWithData:data
-								 error:&message]);
+  NSArray *newPages = [ScannedPage pagesWithData:data error:&message];
 
-  if (!newPage) {
+  if (!newPages) {
     if (error)
       *error = [NSError errorWithDomain:NSCocoaErrorDomain
 				   code:NSFileReadCorruptFileError
@@ -220,7 +219,7 @@ static NSString * const PSDocumentFrameName = @"Document";
   }
   /* Reverting to the saved file: unpaper would replace it. */
   [self _stopUnpaper];
-  ASSIGN(page, newPage);
+  ASSIGN(page, [newPages objectAtIndex:0]);
   [imageView setSelection:NSZeroRect];
   [self _showPage];
   return YES;

@@ -21,6 +21,7 @@
 "Unpaper produced no image" = "Unpaper no produjo ninguna imagen";
 "Unpaper did not finish" = "Unpaper no terminó";
 "Unsupported image format" = "Formato de imagen no compatible";
+"Some pages of the file cannot be read" = "No se pueden leer algunas páginas del archivo";
 "Scan %d" = "Escaneo %d";
 "Rotate" = "Girar";
 "Crop" = "Recortar";

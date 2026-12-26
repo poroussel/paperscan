@@ -267,6 +267,65 @@ static NSBitmapImageRep *page_bitmap(NSBitmapImageRep *rep)
   return out;
 }
 
+/* A 2 or 4-byte number of a TIFF file. */
+static unsigned long tiff_number(const unsigned char *p, int size, BOOL big)
+{
+  unsigned long n = 0;
+  int i;
+
+  for (i = 0; i < size; i++)
+    n = (n << 8) | p[big ? i : size - 1 - i];
+  return n;
+}
+
+/*
+ * One boolean per image (directory) in a TIFF file, in order: YES for a
+ * page, NO for a thumbnail or a transparency mask. If none is a page
+ * they all count as one. A directory outside the file counts as an
+ * image too, one that cannot be read. Returns nil for other files.
+ */
+static NSArray *tiff_directories(NSData *data)
+{
+  const unsigned char *p = [data bytes];
+  unsigned long length = [data length], offset, count, i;
+  NSMutableArray *found = [NSMutableArray array];
+  NSMutableSet *seen = [NSMutableSet set];
+  BOOL big, any = NO;
+
+  if (length < 8 || (memcmp(p, "II*\0", 4) && memcmp(p, "MM\0*", 4)))
+    return nil;
+  big = p[0] == 'M';
+  offset = tiff_number(p + 4, 4, big);
+  while (offset) {
+    NSNumber *key = [NSNumber numberWithUnsignedLong:offset];
+    unsigned long type = 0;
+
+    /* A loop: libtiff stops there too. */
+    if ([seen containsObject:key])
+      break;
+    [seen addObject:key];
+    count = offset + 2 <= length ? tiff_number(p + offset, 2, big) : 0;
+    if (count == 0 || offset + 2 + 12 * count + 4 > length) {
+      [found addObject:[NSNumber numberWithBool:YES]];
+      any = YES;
+      break;
+    }
+    offset += 2;
+    for (i = 0; i < count; i++, offset += 12)
+      if (tiff_number(p + offset, 2, big) == 254)   /* NewSubfileType */
+	type = tiff_number(p + offset + 8, 4, big);
+    /* Bit 0: a smaller version of another image; bit 2: a mask. */
+    [found addObject:[NSNumber numberWithBool:(type & 5) == 0]];
+    if ((type & 5) == 0)
+      any = YES;
+    offset = tiff_number(p + offset, 4, big);
+  }
+  if (!any)
+    for (i = 0; i < [found count]; i++)
+      [found replaceObjectAtIndex:i withObject:[NSNumber numberWithBool:YES]];
+  return found;
+}
+
 @interface ScannedPage (Private)
 - (NSBitmapImageRep *)_assembledImage:(NSString **)error;
 - (void)_grow:(int)n;
@@ -294,19 +353,15 @@ static NSBitmapImageRep *page_bitmap(NSBitmapImageRep *rep)
   return self;
 }
 
-- (id)initWithData:(NSData *)data error:(NSString **)error
+/* A finished page holding rep, converted by page_bitmap(), or nil if
+   that fails. */
+- (id)_initWithBitmap:(NSBitmapImageRep *)rep
 {
-  NSBitmapImageRep *rep = nil;
   double d;
 
   if ((self = [super init])) {
-    NS_DURING
-      rep = page_bitmap([NSBitmapImageRep imageRepWithData:data]);
-    NS_HANDLER
-      rep = nil;
-    NS_ENDHANDLER
+    rep = page_bitmap(rep);
     if (!rep) {
-      *error = NSLocalizedString(@"Unsupported image format", nil);
       DESTROY(self);
       return nil;
     }
@@ -322,6 +377,58 @@ static NSBitmapImageRep *page_bitmap(NSBitmapImageRep *rep)
     ASSIGN(scan, rep);
   }
   return self;
+}
+
++ (NSArray *)pagesWithData:(NSData *)data error:(NSString **)error
+{
+  NSMutableArray *pages = [NSMutableArray array];
+  NSArray *reps = nil, *isPage = tiff_directories(data);
+  NSUInteger i;
+
+  NS_DURING
+    reps = [NSBitmapImageRep imageRepsWithData:data];
+    /* GNUstep leaves out the TIFF images it cannot read. Saving the
+       others would lose them. */
+    if (isPage && [reps count] > 0 && [reps count] != [isPage count]) {
+      *error = NSLocalizedString(@"Some pages of the file cannot be read", nil);
+      NS_VALUERETURN(nil, NSArray *);
+    }
+    for (i = 0; i < [reps count]; i++) {
+      ScannedPage *page;
+
+      if (isPage && ![[isPage objectAtIndex:i] boolValue])
+	continue;
+      page = [[self alloc] _initWithBitmap:[reps objectAtIndex:i]];
+      if (!page) {
+	[pages removeAllObjects];
+	break;
+      }
+      [pages addObject:page];
+      [page release];
+    }
+  NS_HANDLER
+    [pages removeAllObjects];
+  NS_ENDHANDLER
+  if ([pages count] == 0) {
+    *error = NSLocalizedString(@"Unsupported image format", nil);
+    return nil;
+  }
+  return pages;
+}
+
++ (NSData *)TIFFDataWithPages:(NSArray *)pages
+{
+  NSData *data = nil;
+
+  NS_DURING
+    data = [NSBitmapImageRep
+	     TIFFRepresentationOfImageRepsInArray:[pages valueForKey:@"image"]
+				 usingCompression:NSTIFFCompressionLZW
+					   factor:0];
+  NS_HANDLER
+    data = nil;
+  NS_ENDHANDLER
+  return data;
 }
 
 - (void)dealloc
