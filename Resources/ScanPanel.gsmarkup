@@ -14,6 +14,7 @@
 	      </popUpButton>
 
 	      <button title=" Scan page " enabled="no" id="scanbutton" action="scanPage:" target="#NSOwner" />
+	      <button title=" Add page " enabled="no" id="addbutton" action="addPage:" target="#NSOwner" />
 	    </hbox>
 	    <gridEmptyCell />
 	    <gridEmptyCell />
@@ -57,6 +58,7 @@
     <outlet source="#NSOwner" target="#resolution" key="pubResolution" />
     <outlet source="#NSOwner" target="#mode" key="pubMode" />
     <outlet source="#NSOwner" target="#scanbutton" key="btScan" />
+    <outlet source="#NSOwner" target="#addbutton" key="btAdd" />
     <outlet source="#NSOwner" target="#panel" key="panel" />
     <outlet source="#NSOwner" target="#progress" key="progress" />
     <outlet source="#NSOwner" target="#brightness" key="brightnessSlider" />

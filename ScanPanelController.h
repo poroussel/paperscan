@@ -18,8 +18,9 @@
 
 /*
  * Owns the scanner panel (ScanPanel.gsmarkup): the scanner, mode,
- * resolution, brightness and contrast to scan with, and the Scan
- * button, which scans into a new document. One scan runs at a time.
+ * resolution, brightness and contrast to scan with, the Scan button,
+ * which scans into a new document, and the Add button, which adds a
+ * page to the frontmost one. One scan runs at a time.
  */
 @interface ScanPanelController : NSObject
 {
@@ -28,6 +29,7 @@
   IBOutlet NSPopUpButton *pubResolution;
   IBOutlet NSPopUpButton *pubMode;
   IBOutlet NSButton *btScan;
+  IBOutlet NSButton *btAdd;
   IBOutlet NSProgressIndicator *progress;
   IBOutlet NSSlider *brightnessSlider;
   IBOutlet NSTextField *brightnessValue;
@@ -49,6 +51,7 @@
 - (void)cancelScanAndTerminate;
 
 - (void)scanPage:(id)sender;
+- (void)addPage:(id)sender;
 - (void)setScanner:(id)sender;
 - (void)setResolution:(id)sender;
 - (void)setMode:(id)sender;

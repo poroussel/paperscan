@@ -83,6 +83,7 @@ static int lastScanNumber = 0;
 static NSString * const PSDocumentFrameName = @"Document";
 
 @interface PSDocument (Private)
+- (void)_registerPagesUndoNamed:(NSString *)name;
 - (void)_showPage;
 - (void)_stopUnpaper;
 - (void)_unpaper:(PSUnpaperCorrection)c;
@@ -190,10 +191,11 @@ static NSString * const PSDocumentFrameName = @"Document";
   return [super displayName];
 }
 
-/* Shows which page is shown, unless there is only one. */
+/* Shows which page is shown, unless there is only one. While scanning it
+   is the one to come. */
 - (void)_updatePageBar
 {
-  NSUInteger count = [pages count], index;
+  NSUInteger count = [pages count] + (scanner ? 1 : 0), index;
 
   if (count > 1 && ![pageBar superview]) {
     /* The box takes its size as the smallest it can have. */
@@ -205,18 +207,19 @@ static NSString * const PSDocumentFrameName = @"Document";
   }
   if (count <= 1)
     return;
-  index = [pages indexOfObjectIdenticalTo:page];
+  index = scanner ? count - 1 : [pages indexOfObjectIdenticalTo:page];
   [pageLabel setStringValue:[NSString stringWithFormat:@"%lu / %lu",
 				      (unsigned long)index + 1,
 				      (unsigned long)count]];
-  [previousButton setEnabled:index > 0];
-  [nextButton setEnabled:index + 1 < count];
+  [previousButton setEnabled:!scanner && index > 0];
+  [nextButton setEnabled:!scanner && index + 1 < count];
 }
 
-/* Shows the page, or nothing before it is scanned. */
+/* Shows the page, or nothing while the next one is scanned: the scan
+   shows itself in scanUpdated:. */
 - (void)_showPage
 {
-  NSBitmapImageRep *rep = [page image];
+  NSBitmapImageRep *rep = scanner ? nil : [page image];
   NSImage *img = nil;
 
   if (rep) {
@@ -240,7 +243,7 @@ static NSString * const PSDocumentFrameName = @"Document";
 {
   NSUInteger index = [pages indexOfObjectIdenticalTo:page];
 
-  if (page && index + 1 < [pages count])
+  if (page && !scanner && index + 1 < [pages count])
     [self _goToPage:[pages objectAtIndex:index + 1]];
 }
 
@@ -248,7 +251,7 @@ static NSString * const PSDocumentFrameName = @"Document";
 {
   NSUInteger index = [pages indexOfObjectIdenticalTo:page];
 
-  if (page && index > 0)
+  if (page && !scanner && index > 0)
     [self _goToPage:[pages objectAtIndex:index - 1]];
 }
 
@@ -434,7 +437,7 @@ static NSString * const PSDocumentFrameName = @"Document";
  */
 
 /* Closing the window of a scan cancels it; the document closes when
-   the scan is over. */
+   the scan is over, after asking to save the other pages. */
 - (BOOL)canCloseDocument
 {
   if (scanner) {
@@ -455,16 +458,24 @@ static NSString * const PSDocumentFrameName = @"Document";
  * Scanning
  */
 
+- (BOOL)canAddPage
+{
+  return page && ![self isBusy];
+}
+
 - (void)scanWithScanner:(Scanner *)aScanner
 {
   NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
   NSEnumerator *e;
   NSWindowController *wc;
 
-  if (page || scanner)
+  if ([self isBusy])
     return;
   ASSIGN(scanner, aScanner);
-  scanNumber = ++lastScanNumber;
+  closeAfterScan = NO;
+  if (!page)
+    scanNumber = ++lastScanNumber;
+  [self _showPage];
   e = [[self windowControllers] objectEnumerator];
   while ((wc = [e nextObject]))
     [wc synchronizeWindowTitleWithDocumentName];
@@ -534,17 +545,28 @@ static NSString * const PSDocumentFrameName = @"Document";
   /* A page that arrived before a cancel took effect is kept, even if
      the window was closed meanwhile: it can be closed again. */
   if (scanned) {
+    /* The first page cannot be undone: there would be nothing left. */
+    if (page)
+      [self _registerPagesUndoNamed:NSLocalizedString(@"Add Page", nil)];
+    else
+      [self updateChangeCount:NSChangeDone];
     [pages addObject:scanned];
     [self _goToPage:scanned];
-    [self updateChangeCount:NSChangeDone];
     return;
   }
-  [imageView setImage:nil];
+  [self _showPage];
   if (error && !closeAfterScan)
     NSRunAlertPanel(NSLocalizedString(@"Scan failed", nil), @"%@",
 		    NSLocalizedString(@"OK", nil), nil, nil, error);
-  /* Nothing to keep. */
-  [self close];
+  if (!page)
+    /* Nothing to keep. */
+    [self close];
+  else if (closeAfterScan)
+    /* Asks to save. Later, as others observe the end of the scan. */
+    [[[[self windowControllers] lastObject] window]
+      performSelector:@selector(performClose:)
+	   withObject:self
+	   afterDelay:0];
 }
 
 /*
@@ -590,6 +612,30 @@ static NSString * const PSDocumentFrameName = @"Document";
   [changed setImage:[state objectForKey:@"image"]];
   [self _goToPage:changed];
   [imageView setSelection:[[state objectForKey:@"selection"] rectValue]];
+}
+
+/* Records the pages, before some are added or removed, for Undo. */
+- (void)_registerPagesUndoNamed:(NSString *)name
+{
+  NSUndoManager *um = [self undoManager];
+
+  [um registerUndoWithTarget:self
+		    selector:@selector(_restorePages:)
+		      object:[NSDictionary dictionaryWithObjectsAndKeys:
+					     [NSArray arrayWithArray:pages], @"pages",
+					   page, @"page", nil]];
+  if (name)
+    [um setActionName:name];
+}
+
+/* Undoes or redoes such a change, registering the opposite one. */
+- (void)_restorePages:(NSDictionary *)state
+{
+  /* It may work on a page that goes away. */
+  [self _stopUnpaper];
+  [self _registerPagesUndoNamed:nil];
+  [pages setArray:[state objectForKey:@"pages"]];
+  [self _goToPage:[state objectForKey:@"page"]];
 }
 
 - (void)rotateImage:(id)sender
@@ -851,8 +897,8 @@ static NSString * const PSDocumentFrameName = @"Document";
 {
   SEL action = [item action];
 
-  /* While a scan runs there is no page yet, and while unpaper runs
-     its result would replace any change. */
+  /* While a scan runs its page is shown, not the one to change, and
+     while unpaper runs its result would replace any change. */
   if (sel_isEqual(action, @selector(saveDocument:)))
     return page && !scanner && [super validateMenuItem:item];
   if (sel_isEqual(action, @selector(saveDocumentAs:))
@@ -862,9 +908,9 @@ static NSString * const PSDocumentFrameName = @"Document";
   if (sel_isEqual(action, @selector(revertDocumentToSaved:)))
     return ![self isBusy] && [super validateMenuItem:item];
   if (sel_isEqual(action, @selector(nextPage:)))
-    return page && page != [pages lastObject];
+    return page && !scanner && page != [pages lastObject];
   if (sel_isEqual(action, @selector(previousPage:)))
-    return page && page != [pages objectAtIndex:0];
+    return page && !scanner && page != [pages objectAtIndex:0];
   if (sel_isEqual(action, @selector(revertToScan:)))
     return [page isModified] && ![self isBusy];
   if (sel_isEqual(action, @selector(cropImage:)))

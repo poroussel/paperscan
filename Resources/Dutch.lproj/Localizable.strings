@@ -25,6 +25,7 @@
 "Only TIFF files can hold several pages" = "Alleen TIFF-bestanden kunnen meerdere pagina's bevatten";
 "Scan %d" = "Scan %d";
 "Rotate" = "Draaien";
+"Add Page" = "Pagina toevoegen";
 "Crop" = "Bijsnijden";
 "Unable to encode the image" = "Kan de afbeelding niet coderen";
 "Export as PDF" = "Exporteren als PDF";

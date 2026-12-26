@@ -49,6 +49,11 @@ static NSString * const PSScannerDefault = @"Scanner";
 	 selector:@selector(deviceListUpdated:)
 	     name:PSDeviceListUpdated
 	   object:nil];
+  /* Whether a page can be added changes with the frontmost document. */
+  [nc addObserver:self
+	 selector:@selector(applicationUpdated:)
+	     name:NSApplicationDidUpdateNotification
+	   object:NSApp];
   /* The localized title from the markup, restored after a scan. */
   ASSIGN(scanTitle, [btScan title]);
   [progress setIndeterminate:NO];
@@ -321,25 +326,34 @@ static NSString * const PSScannerDefault = @"Scanner";
   [self _cancelScan];
 }
 
-/* Scans into a new document, which shows the scan as it comes. */
-- (void)scanPage:(id)sender
+/* The frontmost document if a page can be added to it now, or nil. */
+- (PSDocument *)_documentToAddTo
 {
-  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
-  NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
-  Scanner *scanner = [self selectedScanner];
-  PSDocument *doc;
+  PSDocument *doc = [[NSDocumentController sharedDocumentController]
+		      currentDocument];
 
-  /* While scanning, the button cancels. Some scanners only stop after
-     a while (plustek finishes warming up first). */
-  if (scanningScanner) {
-    [self _cancelScan];
-    return;
-  }
-  if (!scanner)
-    return;
-  doc = [dc openUntitledDocumentOfType:[dc defaultType] display:YES];
-  if (!doc)
-    return;
+  return [doc canAddPage] ? doc : nil;
+}
+
+- (void)_updateAddButton
+{
+  BOOL enabled = !scanningScanner && [self selectedScanner]
+    && [self _documentToAddTo];
+
+  if ([btAdd isEnabled] != enabled)
+    [btAdd setEnabled:enabled];
+}
+
+- (void)applicationUpdated:(NSNotification *)not
+{
+  [self _updateAddButton];
+}
+
+/* Scans into doc, which shows the scan as it comes. */
+- (void)_scanInto:(PSDocument *)doc scanner:(Scanner *)scanner
+{
+  NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
+
   /* The scanner's device stays open until the scan finishes: reading
      its options again would close it. */
   [pubScanner setEnabled:NO];
@@ -352,6 +366,7 @@ static NSString * const PSScannerDefault = @"Scanner";
   [progress setIndeterminate:NO];
   [progress setDoubleValue:0];
   ASSIGN(scanningScanner, scanner);
+  [self _updateAddButton];
   [nc addObserver:self
 	 selector:@selector(scanFinished:)
 	     name:PSScanFinished
@@ -361,6 +376,39 @@ static NSString * const PSScannerDefault = @"Scanner";
 	     name:PSScanProgress
 	   object:scanner];
   [doc scanWithScanner:scanner];
+}
+
+/* Scans into a new document. */
+- (void)scanPage:(id)sender
+{
+  NSDocumentController *dc = [NSDocumentController sharedDocumentController];
+  Scanner *scanner = [self selectedScanner];
+  PSDocument *doc;
+
+  /* While scanning, the button cancels. Some scanners only stop after
+     a while (plustek finishes warming up first). */
+  if (scanningScanner) {
+    [self _cancelScan];
+    return;
+  }
+  if (!scanner)
+    return;
+  doc = [dc openUntitledDocumentOfType:[dc defaultType] display:YES];
+  if (doc)
+    [self _scanInto:doc scanner:scanner];
+}
+
+/* Scans another page of the frontmost document. */
+- (void)addPage:(id)sender
+{
+  Scanner *scanner = [self selectedScanner];
+  PSDocument *doc = [self _documentToAddTo];
+
+  if (scanningScanner || !scanner || !doc)
+    return;
+  /* As a new document would be: while the panel is key, Undo is for it. */
+  [[NSApp mainWindow] makeKeyWindow];
+  [self _scanInto:doc scanner:scanner];
 }
 
 - (void)scanProgress:(NSNotification *)not
@@ -393,6 +441,10 @@ static NSString * const PSScannerDefault = @"Scanner";
   [pubMode setEnabled:([[scanner modes] count] > 0)];
   [self _updateAdjustments:scanner];
   [btScan setEnabled:(scanner != nil)];
+  /* The document may only see the end of the scan after this. */
+  [self performSelector:@selector(_updateAddButton)
+	     withObject:nil
+	     afterDelay:0];
   if (terminateAfterScan)
     [NSApp replyToApplicationShouldTerminate:YES];
 }

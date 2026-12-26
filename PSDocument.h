@@ -24,6 +24,7 @@
  * either read from a PNG, TIFF or JPEG file, several from a TIFF file
  * only, or the document is made empty by the scanner panel and filled by
  * scanWithScanner:, closing itself if the scan fails or is cancelled.
+ * Later scans add pages at the end, which can be undone.
  * Rotating, cropping, unpaper and Revert to Scan replace the image of
  * the page shown and can be undone.
  */
@@ -40,7 +41,7 @@
 
   NSMutableArray *pages;      /* empty until scanned or read */
   ScannedPage *page;          /* the one shown, or nil */
-  Scanner *scanner;           /* non-nil while scanning into this page */
+  Scanner *scanner;           /* non-nil while scanning a page */
   NSImage *previewImage;      /* the scan being filled in */
   BOOL closeAfterScan;        /* closed while scanning: close once over */
   int scanNumber;             /* for the name of an unsaved scan */
@@ -55,8 +56,10 @@
 /* YES for the actions of the Unpaper menu. */
 + (BOOL)isUnpaperAction:(SEL)action;
 
-/* Scans a page into this empty document with the scanner's settings. */
+/* Scans a page with the scanner's settings, and adds it at the end. */
 - (void)scanWithScanner:(Scanner *)aScanner;
+/* YES if it has pages and scanWithScanner: can add one now. */
+- (BOOL)canAddPage;
 /* YES while a scan or unpaper runs on this document. */
 - (BOOL)isBusy;
 

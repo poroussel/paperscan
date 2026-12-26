@@ -1,4 +1,7 @@
 version 0.8 (unreleased)
+	* Add an Add page button to the scanner panel, which scans another
+	  page into the frontmost document. If that scan fails or is
+	  cancelled the document stays as it was
 	* Open and save TIFF files with several pages. Arrows below the page
 	  and a new Page menu go from one to the other. Such files used to
 	  lose all their pages but the first when saved. A file with a page
