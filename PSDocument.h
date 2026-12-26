@@ -67,6 +67,11 @@
 - (void)exportAsPDF:(id)sender;
 - (void)nextPage:(id)sender;
 - (void)previousPage:(id)sender;
+/* These change the order of the pages, or remove the one shown, unless
+   it is the only one. */
+- (void)movePageUp:(id)sender;
+- (void)movePageDown:(id)sender;
+- (void)deletePage:(id)sender;
 - (void)rotateImage:(id)sender;
 - (void)cropImage:(id)sender;
 - (void)revertToScan:(id)sender;

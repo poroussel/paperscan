@@ -26,6 +26,9 @@
 "Scan %d" = "Scansione %d";
 "Rotate" = "Ruota";
 "Add Page" = "Aggiungi pagina";
+"Move Page Up" = "Sposta pagina su";
+"Move Page Down" = "Sposta pagina giù";
+"Delete Page" = "Elimina pagina";
 "Crop" = "Ritaglia";
 "Unable to encode the image" = "Impossibile codificare l'immagine";
 "Export as PDF" = "Esporta come PDF";

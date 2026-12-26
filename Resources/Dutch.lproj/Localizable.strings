@@ -26,6 +26,9 @@
 "Scan %d" = "Scan %d";
 "Rotate" = "Draaien";
 "Add Page" = "Pagina toevoegen";
+"Move Page Up" = "Pagina omhoog";
+"Move Page Down" = "Pagina omlaag";
+"Delete Page" = "Pagina verwijderen";
 "Crop" = "Bijsnijden";
 "Unable to encode the image" = "Kan de afbeelding niet coderen";
 "Export as PDF" = "Exporteren als PDF";

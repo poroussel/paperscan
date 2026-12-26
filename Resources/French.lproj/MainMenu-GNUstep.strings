@@ -20,6 +20,9 @@
 "Page" = "Page";
 "Next Page" = "Page suivante";
 "Previous Page" = "Page précédente";
+"Move Page Up" = "Monter la page";
+"Move Page Down" = "Descendre la page";
+"Delete Page" = "Supprimer la page";
 "Unpaper" = "Unpaper";
 "Clean Up" = "Nettoyer";
 "Straighten" = "Redresser";

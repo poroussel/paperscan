@@ -2,6 +2,8 @@ version 0.8 (unreleased)
 	* Add an Add page button to the scanner panel, which scans another
 	  page into the frontmost document. If that scan fails or is
 	  cancelled the document stays as it was
+	* Reorder and delete pages with Move Page Up, Move Page Down and
+	  Delete Page in the Page menu
 	* Open and save TIFF files with several pages. Arrows below the page
 	  and a new Page menu go from one to the other. Such files used to
 	  lose all their pages but the first when saved. A file with a page
@@ -10,7 +12,7 @@ version 0.8 (unreleased)
 	  Export as PDF...). Black and white pages are stored losslessly,
 	  others as JPEG. Building now needs zlib
 	* Add keyboard shortcuts : Page Down and Page Up for the next and
-	  previous pages, e to export as PDF
+	  previous pages, with Shift to move the page, e to export as PDF
 	* Shrink the image with its window instead of cutting it off
 
 version 0.7 (2026/12/25)

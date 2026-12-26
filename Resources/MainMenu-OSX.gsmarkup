@@ -58,6 +58,9 @@
       <menu title="Page">
 	<menuItem title="Next Page" action="nextPage:" key="&#xF72D;"/>
 	<menuItem title="Previous Page" action="previousPage:" key="&#xF72C;"/>
+	<menuItem title="Move Page Up" action="movePageUp:" key="&#xF72C;" keyEquivalentModifierMask="commandKey|shiftKey"/>
+	<menuItem title="Move Page Down" action="movePageDown:" key="&#xF72D;" keyEquivalentModifierMask="commandKey|shiftKey"/>
+	<menuItem title="Delete Page" action="deletePage:"/>
       </menu>
 
       <menu title="Unpaper">

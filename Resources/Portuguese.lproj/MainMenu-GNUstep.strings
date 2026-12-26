@@ -20,6 +20,9 @@
 "Page" = "Página";
 "Next Page" = "Página seguinte";
 "Previous Page" = "Página anterior";
+"Move Page Up" = "Mover página para cima";
+"Move Page Down" = "Mover página para baixo";
+"Delete Page" = "Eliminar página";
 "Unpaper" = "Unpaper";
 "Clean Up" = "Limpar";
 "Straighten" = "Endireitar";

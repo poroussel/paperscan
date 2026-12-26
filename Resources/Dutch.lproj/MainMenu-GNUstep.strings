@@ -20,6 +20,9 @@
 "Page" = "Pagina";
 "Next Page" = "Volgende pagina";
 "Previous Page" = "Vorige pagina";
+"Move Page Up" = "Pagina omhoog";
+"Move Page Down" = "Pagina omlaag";
+"Delete Page" = "Pagina verwijderen";
 "Unpaper" = "Unpaper";
 "Clean Up" = "Opschonen";
 "Straighten" = "Rechtzetten";

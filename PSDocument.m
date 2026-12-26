@@ -638,6 +638,48 @@ static NSString * const PSDocumentFrameName = @"Document";
   [self _goToPage:[state objectForKey:@"page"]];
 }
 
+/* Moves the page shown by offset places, if there is one there. */
+- (BOOL)_canMovePageBy:(int)offset
+{
+  NSInteger index = [pages indexOfObjectIdenticalTo:page];
+
+  return page && ![self isBusy] && index + offset >= 0
+    && index + offset < (NSInteger)[pages count];
+}
+
+- (void)_movePageBy:(int)offset name:(NSString *)name
+{
+  NSUInteger index = [pages indexOfObjectIdenticalTo:page];
+
+  if (![self _canMovePageBy:offset])
+    return;
+  [self _registerPagesUndoNamed:name];
+  [pages exchangeObjectAtIndex:index withObjectAtIndex:index + offset];
+  [self _updatePageBar];
+}
+
+- (void)movePageUp:(id)sender
+{
+  [self _movePageBy:-1 name:NSLocalizedString(@"Move Page Up", nil)];
+}
+
+- (void)movePageDown:(id)sender
+{
+  [self _movePageBy:1 name:NSLocalizedString(@"Move Page Down", nil)];
+}
+
+/* Shows the page that takes its place, or the last one. */
+- (void)deletePage:(id)sender
+{
+  NSUInteger index = [pages indexOfObjectIdenticalTo:page];
+
+  if ([pages count] <= 1 || [self isBusy])
+    return;
+  [self _registerPagesUndoNamed:NSLocalizedString(@"Delete Page", nil)];
+  [pages removeObjectAtIndex:index];
+  [self _goToPage:[pages objectAtIndex:MIN(index, [pages count] - 1)]];
+}
+
 - (void)rotateImage:(id)sender
 {
   NSDictionary *state;
@@ -911,6 +953,12 @@ static NSString * const PSDocumentFrameName = @"Document";
     return page && !scanner && page != [pages lastObject];
   if (sel_isEqual(action, @selector(previousPage:)))
     return page && !scanner && page != [pages objectAtIndex:0];
+  if (sel_isEqual(action, @selector(movePageUp:)))
+    return [self _canMovePageBy:-1];
+  if (sel_isEqual(action, @selector(movePageDown:)))
+    return [self _canMovePageBy:1];
+  if (sel_isEqual(action, @selector(deletePage:)))
+    return [pages count] > 1 && ![self isBusy];
   if (sel_isEqual(action, @selector(revertToScan:)))
     return [page isModified] && ![self isBusy];
   if (sel_isEqual(action, @selector(cropImage:)))

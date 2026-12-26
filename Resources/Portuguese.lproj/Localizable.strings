@@ -26,6 +26,9 @@
 "Scan %d" = "Digitalização %d";
 "Rotate" = "Rodar";
 "Add Page" = "Adicionar página";
+"Move Page Up" = "Mover página para cima";
+"Move Page Down" = "Mover página para baixo";
+"Delete Page" = "Eliminar página";
 "Crop" = "Recortar";
 "Unable to encode the image" = "Não é possível codificar a imagem";
 "Export as PDF" = "Exportar como PDF";
