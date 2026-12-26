@@ -155,6 +155,9 @@ static NSString * const PSDocumentFrameName = @"Document";
        selector:@selector(windowWillClose:)
 	   name:NSWindowWillCloseNotification
 	 object:window];
+  /* The box took the image's initial size as its smallest one, which
+     would cut off what is in a smaller window. */
+  [box setMinimumSize:NSMakeSize(100, 100) forView:imageView];
   [progress setIndeterminate:NO];
   [progress setMinValue:0];
   [progress setMaxValue:1];

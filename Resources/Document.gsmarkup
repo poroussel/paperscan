@@ -4,7 +4,7 @@
   <objects>
     <!-- The title is the document's name, set by its window controller. -->
     <window id="window" minWidth="300" minHeight="300">
-      <vbox>
+      <vbox id="box">
 	<view instanceOf="NSProgressIndicator" id="progress" height="16" halign="expand" />
 
 	<image instanceOf="SelectionImageView" id="image" width="500" height="600" halign="expand" valign="expand" />
@@ -18,5 +18,6 @@
     <outlet source="#NSOwner" target="#window" key="window" />
     <outlet source="#NSOwner" target="#image" key="imageView" />
     <outlet source="#NSOwner" target="#progress" key="progress" />
+    <outlet source="#NSOwner" target="#box" key="box" />
   </connectors>
 </gsmarkup>

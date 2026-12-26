@@ -15,6 +15,7 @@
 
 #import <AppKit/AppKit.h>
 #import <Renaissance/Renaissance.h>
+#import <Renaissance/GSAutoLayoutVBox.h>
 #import "ScannerController.h"
 #import "SelectionImageView.h"
 
@@ -29,6 +30,7 @@
 {
   IBOutlet SelectionImageView *imageView;
   IBOutlet NSProgressIndicator *progress;
+  IBOutlet GSAutoLayoutVBox *box;
 
   ScannedPage *page;          /* nil until scanned or read */
   Scanner *scanner;           /* non-nil while scanning into this page */
