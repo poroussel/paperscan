@@ -30,6 +30,7 @@
 	<menuItem title="Close" action="performClose:" key="w"/>
 	<menuItem title="Save" action="saveDocument:" key="s"/>
 	<menuItem title="Save As..." action="saveDocumentAs:" key="S"/>
+	<menuItem title="Export as PDF..." action="exportAsPDF:"/>
 	<menuItem title="Revert to Saved" action="revertDocumentToSaved:"/>
 	<menuSeparator/>
 	<menuItem title="Page Setup..." action="runPageLayout:" key="P"/>

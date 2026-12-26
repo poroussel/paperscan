@@ -22,6 +22,7 @@
 	<menuItem title="Save" action="saveDocument:" keyEquivalent="s"/>
 	<menuItem title="Save As..." action="saveDocumentAs:" keyEquivalent="S"/>
 	<menuItem title="Save To..." action="saveDocumentTo:"/>
+	<menuItem title="Export as PDF..." action="exportAsPDF:"/>
 	<menuItem title="Revert to Saved" action="revertDocumentToSaved:"/>
       </menu>
 

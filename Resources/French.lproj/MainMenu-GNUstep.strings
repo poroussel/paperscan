@@ -8,6 +8,7 @@
 "Save" = "Enregistrer";
 "Save As..." = "Enregistrer sous...";
 "Save To..." = "Enregistrer une copie...";
+"Export as PDF..." = "Exporter en PDF...";
 "Revert to Saved" = "Revenir à la version enregistrée";
 "Edit" = "Édition";
 "Undo" = "Annuler";

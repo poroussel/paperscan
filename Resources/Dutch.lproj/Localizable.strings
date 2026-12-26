@@ -25,6 +25,8 @@
 "Rotate" = "Draaien";
 "Crop" = "Bijsnijden";
 "Unable to encode the image" = "Kan de afbeelding niet coderen";
+"Export as PDF" = "Exporteren als PDF";
+"Export failed" = "Exporteren mislukt";
 "Clean Up" = "Opschonen";
 "Straighten" = "Rechtzetten";
 "Remove Dark Edges" = "Donkere randen verwijderen";

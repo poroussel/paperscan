@@ -50,6 +50,8 @@
 /* YES while a scan or unpaper runs on this page. */
 - (BOOL)isBusy;
 
+/* Saves a PDF copy of the page; the document itself stays unsaved. */
+- (void)exportAsPDF:(id)sender;
 - (void)rotateImage:(id)sender;
 - (void)cropImage:(id)sender;
 - (void)revertToScan:(id)sender;

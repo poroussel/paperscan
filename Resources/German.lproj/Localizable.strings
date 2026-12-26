@@ -25,6 +25,8 @@
 "Rotate" = "Drehen";
 "Crop" = "Zuschneiden";
 "Unable to encode the image" = "Das Bild kann nicht kodiert werden";
+"Export as PDF" = "Als PDF exportieren";
+"Export failed" = "Export fehlgeschlagen";
 "Clean Up" = "Bereinigen";
 "Straighten" = "Begradigen";
 "Remove Dark Edges" = "Dunkle Ränder entfernen";

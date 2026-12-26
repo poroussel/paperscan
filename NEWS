@@ -1,3 +1,8 @@
+version 0.8 (unreleased)
+	* Export the page as a PDF file of the same paper size (Document >
+	  Export as PDF...). Black and white pages are stored losslessly,
+	  others as JPEG. Building now needs zlib
+
 version 0.7 (2026/12/25)
 	* Make PaperScan document based. The scanner settings and the Scan
 	  button move to a scanner panel (Document > Scan...), and each scan

@@ -11,6 +11,7 @@
  */
 
 #import "PSDocument.h"
+#import "PDFWriter.h"
 
 /* The unpaper options of each correction in the Unpaper menu. */
 typedef enum {
@@ -256,6 +257,40 @@ static NSString * const PSDocumentFrameName = @"Document";
 					   stringByAppendingPathExtension:
 					     [exts count] ? [exts objectAtIndex:0]
 					     : @"png"]];
+}
+
+/* PDF is not one of the document types: pages cannot be read back from
+   it, GNUstep's Save To refuses to write types that cannot be read, and
+   the Open panel would offer PDF files. */
+- (void)exportAsPDF:(id)sender
+{
+  NSSavePanel *savePanel = [NSSavePanel savePanel];
+  NSString *file = [self fileName], *directory, *name, *error = nil;
+  NSData *data;
+
+  if (!page || scanner)
+    return;
+  directory = file ? [file stringByDeletingLastPathComponent]
+    : [savePanel directory];
+  name = file ? [[file lastPathComponent] stringByDeletingPathExtension]
+    : [self displayName];
+  [savePanel setTitle:NSLocalizedString(@"Export as PDF", nil)];
+  [savePanel setAccessoryView:nil];
+  [savePanel setAllowedFileTypes:[NSArray arrayWithObject:@"pdf"]];
+  if ([savePanel runModalForDirectory:directory
+				 file:[name stringByAppendingPathExtension:@"pdf"]]
+      != NSOKButton)
+    return;
+  file = [savePanel filename];
+  data = pdf_with_pages([NSArray arrayWithObject:page]);
+  if (!data)
+    error = NSLocalizedString(@"Unable to encode the image", nil);
+  else if (![data writeToFile:file atomically:YES])
+    error = [NSString stringWithFormat:NSLocalizedString(@"Unable to write %@", nil),
+		      file];
+  if (error)
+    NSRunAlertPanel(NSLocalizedString(@"Export failed", nil), @"%@",
+		    NSLocalizedString(@"OK", nil), nil, nil, error);
 }
 
 /*
@@ -674,7 +709,8 @@ static NSString * const PSDocumentFrameName = @"Document";
   if (sel_isEqual(action, @selector(saveDocument:)))
     return page && !scanner && [super validateMenuItem:item];
   if (sel_isEqual(action, @selector(saveDocumentAs:))
-      || sel_isEqual(action, @selector(saveDocumentTo:)))
+      || sel_isEqual(action, @selector(saveDocumentTo:))
+      || sel_isEqual(action, @selector(exportAsPDF:)))
     return page && !scanner;
   if (sel_isEqual(action, @selector(revertDocumentToSaved:)))
     return ![self isBusy] && [super validateMenuItem:item];

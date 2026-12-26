@@ -47,6 +47,7 @@ endif
 #
 PaperScan_HEADER_FILES = \
 AppController.h \
+PDFWriter.h \
 PSDocument.h \
 ScanPanelController.h \
 ScannedPage.h \
@@ -58,6 +59,7 @@ SelectionImageView.h
 #
 PaperScan_OBJC_FILES = \
 AppController.m \
+PDFWriter.m \
 PSDocument.m \
 ScanPanelController.m \
 ScannedPage.m \

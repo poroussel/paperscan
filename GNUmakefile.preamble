@@ -27,4 +27,4 @@ else
   ADDITIONAL_GUI_LIBS += -lRenaissance
 endif
 
-ADDITIONAL_TOOL_LIBS = -lsane
+ADDITIONAL_TOOL_LIBS = -lsane -lz

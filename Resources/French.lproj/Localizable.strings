@@ -25,6 +25,8 @@
 "Rotate" = "Pivoter";
 "Crop" = "Recadrer";
 "Unable to encode the image" = "Impossible d'encoder l'image";
+"Export as PDF" = "Exporter en PDF";
+"Export failed" = "Échec de l'exportation";
 "Clean Up" = "Nettoyer";
 "Straighten" = "Redresser";
 "Remove Dark Edges" = "Supprimer les bords sombres";
